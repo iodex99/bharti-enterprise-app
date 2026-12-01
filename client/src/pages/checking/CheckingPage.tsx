@@ -762,8 +762,12 @@ function IssueModal({
         className="space-y-4"
       >
         <div className="flex items-center gap-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          {batch.imagePath && (
-            <PhotoThumb src={batch.imagePath} title="Photo of the returned goods" size={48} />
+          {(batch.imagePath ?? batch.codeImagePath) && (
+            <PhotoThumb
+              src={batch.imagePath ?? batch.codeImagePath}
+              title={`${batch.sizeCodeLabel} ${batch.colorName}`}
+              size={48}
+            />
           )}
           <span>
             <strong>{batch.contractorName ?? 'Opening stock'}</strong>

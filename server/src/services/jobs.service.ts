@@ -20,7 +20,8 @@ import { lineAccounts, linePendingPcs } from './jobAccounts.service';
  * code+color: createJobIssue splits the combined input into one card per (model, color)
  * group inside one transaction. The per-dozen cost is set here, at issue.
  * A card with no receipts yet can be EDITED (lines re-issued FIFO) or DELETED (void).
- * Receipts REQUIRE a photo of the returned goods — one receipt = one card = one code.
+ * One receipt = one card = one code. No photo is needed (ADR-052): the code's photo —
+ * the cloth photo from the purchase — identifies the goods; an old receipt photo is kept.
  *
  * Ledger: issue    CUT −qty (FIFO, allocations recorded) → WIP +qty per job line.
  *         receipt  stitched: WIP − → CHECKING + (lot = receipt_line); excess beyond WIP
@@ -451,7 +452,7 @@ export function editReceipt(
   db: Db,
   office: Office,
   receiptId: number,
-  input: { receiptDate: string; imagePath: string; notes: string },
+  input: { receiptDate: string; imagePath?: string | null; notes: string },
   userId: number,
   ip: string | null,
 ): ServiceResult {
@@ -465,7 +466,7 @@ export function editReceipt(
   const tx = db.transaction(() => {
     db.prepare(
       'UPDATE job_receipts SET receipt_date = ?, image_path = ?, notes = ? WHERE id = ?',
-    ).run(input.receiptDate, input.imagePath, input.notes, receiptId);
+    ).run(input.receiptDate, input.imagePath || null, input.notes, receiptId);
     audit(db, {
       userId,
       action: 'update',
@@ -533,7 +534,7 @@ export function createReceipt(
           `INSERT INTO job_receipts (doc_no, job_card_id, receipt_date, image_path, notes, created_by)
            VALUES (?, ?, ?, ?, ?, ?)`,
         )
-        .run(docNo, jobCardId, input.receiptDate, input.imagePath, input.notes, userId);
+        .run(docNo, jobCardId, input.receiptDate, input.imagePath || null, input.notes, userId);
       id = Number(info.lastInsertRowid);
 
       const insertReceiptLine = db.prepare(

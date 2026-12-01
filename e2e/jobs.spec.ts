@@ -12,12 +12,6 @@ async function signIn(page: Page, username: string, password: string) {
   });
 }
 
-/** A 1×1 PNG for the required returned-goods photo. */
-const TINY_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-  'base64',
-);
-
 /**
  * Full job-work flow through the UI. Uses its own purchase+cutting fixture per
  * project (desktop/mobile share the DB) via distinct codes and colors.
@@ -44,11 +38,14 @@ test('issue goods, partial receipts with photo, auto-complete, contractor analyt
   await page.goto('/cutting');
   await page.getByRole('button', { name: '+ New cutting' }).click();
   const cutDialog = page.getByRole('dialog', { name: 'New cutting' });
-  const lotSelect = cutDialog.getByLabel('Cloth batch');
-  const lotLabel = await lotSelect.locator('option', { hasText: color }).first().textContent();
-  await lotSelect.selectOption({ label: lotLabel! });
+  // the form opens on photo tiles of the cloth in stock; the roll just bought is the
+  // newest of its colour (tiles are ordered by colour, then oldest first)
+  await cutDialog
+    .getByRole('button', { name: new RegExp(`^${color} ·`) })
+    .last()
+    .click();
   await cutDialog.getByLabel('Size').selectOption({ label: 'PIPE' });
-  await cutDialog.getByLabel('Code 1').fill(code);
+  await cutDialog.getByLabel('Code number').fill(code);
   await cutDialog.getByRole('textbox', { name: 'Dozens' }).fill('10');
   await cutDialog.getByLabel('Cloth per piece 1').fill('10');
   await cutDialog.getByLabel('Pieces across width 1').fill('3');
@@ -83,14 +80,8 @@ test('issue goods, partial receipts with photo, auto-complete, contractor analyt
   await page.getByRole('button', { name: 'Receive goods' }).click();
   const receive1 = page.getByRole('dialog', { name: /Receive against/ });
   await receive1.getByRole('textbox', { name: 'Dozens' }).fill('4');
-  await receive1.getByRole('button', { name: 'Record receipt' }).click();
-  await expect(receive1.getByText(/Take a photo of the returned goods/)).toBeVisible();
-  await receive1.locator('input[type=file]').setInputFiles({
-    name: 'returned.png',
-    mimeType: 'image/png',
-    buffer: TINY_PNG,
-  });
-  await expect(receive1.getByAltText('Reference')).toBeVisible(); // upload finished
+  // no photo to take: the code's photo (from the purchase) identifies the goods
+  await expect(receive1.locator('input[type=file]')).toHaveCount(0);
   await receive1.getByRole('button', { name: 'Record receipt' }).click();
   await expect(detail.getByText('Partially Received')).toBeVisible();
 
@@ -98,12 +89,6 @@ test('issue goods, partial receipts with photo, auto-complete, contractor analyt
   await page.getByRole('button', { name: 'Receive goods' }).click();
   const receive2 = page.getByRole('dialog', { name: /Receive against/ });
   await receive2.getByRole('textbox', { name: 'Dozens' }).fill('6');
-  await receive2.locator('input[type=file]').setInputFiles({
-    name: 'returned2.png',
-    mimeType: 'image/png',
-    buffer: TINY_PNG,
-  });
-  await expect(receive2.getByAltText('Reference')).toBeVisible();
   await receive2.getByRole('button', { name: 'Record receipt' }).click();
   await expect(detail.getByText('Completed', { exact: true })).toBeVisible();
   await expect(detail.getByText('settled').first()).toBeVisible();

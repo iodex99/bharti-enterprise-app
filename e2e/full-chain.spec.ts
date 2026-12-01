@@ -12,12 +12,6 @@ async function signIn(page: Page, username: string, password: string) {
   });
 }
 
-/** A 1×1 PNG for the required returned-goods photo. */
-const TINY_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-  'base64',
-);
-
 /**
  * THE spec's headline scenario, end to end in the browser (v2):
  * purchase cloth (yards+width) → cut with a typed code → issue to contractor →
@@ -50,11 +44,14 @@ test('purchase → cutting → job work → checking → packing (+bundle) → f
   await page.goto('/cutting');
   await page.getByRole('button', { name: '+ New cutting' }).click();
   const cutDialog = page.getByRole('dialog', { name: 'New cutting' });
-  const lotSelect = cutDialog.getByLabel('Cloth batch');
-  const lotLabel = await lotSelect.locator('option', { hasText: color }).first().textContent();
-  await lotSelect.selectOption({ label: lotLabel! });
+  // the form opens on photo tiles of the cloth in stock; the roll just bought is the
+  // newest of its colour (tiles are ordered by colour, then oldest first)
+  await cutDialog
+    .getByRole('button', { name: new RegExp(`^${color} ·`) })
+    .last()
+    .click();
   await cutDialog.getByLabel('Size').selectOption({ label: 'JUMBO' });
-  await cutDialog.getByLabel('Code 1').fill(code);
+  await cutDialog.getByLabel('Code number').fill(code);
   await cutDialog.getByRole('textbox', { name: 'Dozens' }).fill('5');
   await cutDialog.getByLabel('Cloth per piece 1').fill('14');
   await cutDialog.getByLabel('Pieces across width 1').fill('2');
@@ -82,12 +79,6 @@ test('purchase → cutting → job work → checking → packing (+bundle) → f
   await page.getByRole('button', { name: 'Receive goods' }).click();
   const receiveDialog = page.getByRole('dialog', { name: /Receive against/ });
   await receiveDialog.getByRole('textbox', { name: 'Dozens' }).fill('5');
-  await receiveDialog.locator('input[type=file]').setInputFiles({
-    name: 'returned.png',
-    mimeType: 'image/png',
-    buffer: TINY_PNG,
-  });
-  await expect(receiveDialog.getByAltText('Reference')).toBeVisible(); // upload finished
   await receiveDialog.getByRole('button', { name: 'Record receipt' }).click();
   await expect(
     page.getByRole('dialog', { name: /JOB-\d+/ }).getByText('Completed', { exact: true }),

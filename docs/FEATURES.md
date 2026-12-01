@@ -49,7 +49,7 @@ Status: ✅ done · 🚧 in progress · ⬜ planned
 | Cloth in yards + width (inch_c integers; rate per yard) | ✅ | v2 (ADR-029) |
 | Code number typed at cutting + product photo → "size-code" everywhere | ✅ | v2 (ADR-030) |
 | Cutting is final (no actuals); edit/delete until issued | ✅ | v2 (ADR-031) |
-| Job receipts require a photo of the returned goods | ✅ | v2 (ADR-032) |
+| ~~Job receipts require a photo of the returned goods~~ — replaced by the code's photo | ↩ | v2 (ADR-032 → ADR-052) |
 | Combined issue → one job card per code+color; job edit/delete; cost per dozen at issue | ✅ | v2 (ADR-033) |
 | Checking: single rejected box, 'missing' as a dropdown reason | ✅ | v2 (ADR-034) |
 | Packing from the checking row (checker packs by default); labeled bundles kept aside | ✅ | v2 (ADR-035) |
@@ -67,3 +67,6 @@ Status: ✅ done · 🚧 in progress · ⬜ planned
 | Phone UI: bottom tab bar, status chips with counts, folded filters, in-app photo viewer | ✅ | v4 (ADR-049) |
 | Take photo with the camera or pick from gallery (phones); big photos shrunk before upload | ✅ | v4 (ADR-050) |
 | Reference photos in every list (all size-codes on cutting; packing, stock, ledgers…) | ✅ | v4 (ADR-050) |
+| New cutting starts from photo tiles of the cloth in stock | ✅ | v4 (ADR-051) |
+| One code per cloth, fixed after its first cutting; sizes/cloth per pc/across remembered | ✅ | v4 (ADR-051) |
+| Receiving goods without a photo (the code's photo is shown) | ✅ | v4 (ADR-052) |

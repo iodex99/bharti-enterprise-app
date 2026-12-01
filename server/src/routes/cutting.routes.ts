@@ -7,9 +7,11 @@ import { idParamGuard } from '../middleware/params';
 import { validateBody } from '../middleware/validate';
 import { idempotencyGuard, recordIdempotency } from '../middleware/idempotency';
 import {
+  clothCode,
   createCuttingPlan,
   deleteCuttingBatch,
   editCuttingPlan,
+  lastCutTemplate,
   listCuttingBatches,
   voidCuttingBatch,
 } from '../services/cutting.service';
@@ -31,14 +33,40 @@ export function cuttingRoutes(): Router {
     });
   });
 
+  /**
+   * The code a cloth roll is fixed to by an earlier cutting (ADR-051), or null when this
+   * would be its first cutting, plus how it was last cut (sizes, cloth per piece, pieces
+   * across) so the next cutting starts from it. `excludeBatchId` = the batch being edited.
+   */
+  router.get('/cloth-code', requireAuth, (req, res) => {
+    const lotType = req.query.lotType === 'opening' ? 'opening' : 'purchase';
+    const lotId = Number(req.query.lotId);
+    const exclude = Number(req.query.excludeBatchId ?? 0);
+    if (!Number.isInteger(lotId) || lotId <= 0 || !Number.isInteger(exclude) || exclude < 0) {
+      res.status(400).json({ error: 'lotId is required.' });
+      return;
+    }
+    const fixed = clothCode(getDb(), lotType, lotId, exclude);
+    res.json({
+      code: fixed?.code ?? null,
+      imagePath: fixed?.imagePath ?? null,
+      lines: lastCutTemplate(getDb(), lotType, lotId, exclude),
+    });
+  });
+
   router.post(
     '/',
     requireRole('admin', 'operator'),
     idempotencyGuard('cutting_batch'),
     validateBody(cuttingPlanSchema),
     (req, res) => {
-      const result = createCuttingPlan(getDb(), officeOf(req), req.body, req.user!.id, req.ip ?? null, (id) =>
-        recordIdempotency(getDb(), res, id),
+      const result = createCuttingPlan(
+        getDb(),
+        officeOf(req),
+        req.body,
+        req.user!.id,
+        req.ip ?? null,
+        (id) => recordIdempotency(getDb(), res, id),
       );
       if (!result.ok) {
         res.status(result.code).json({ error: result.error });
@@ -49,15 +77,37 @@ export function cuttingRoutes(): Router {
   );
 
   /** Edit — allowed while none of the batch's pieces moved downstream. Same body as create. */
-  router.put('/:id', requireRole('admin', 'operator'), validateBody(cuttingPlanSchema), (req, res) => {
-    const result = editCuttingPlan(getDb(), officeOf(req), Number(req.params.id), req.body, req.user!.id, req.ip ?? null);
-    res.status(result.ok ? 200 : result.code).json(result.ok ? { ok: true } : { error: result.error });
-  });
+  router.put(
+    '/:id',
+    requireRole('admin', 'operator'),
+    validateBody(cuttingPlanSchema),
+    (req, res) => {
+      const result = editCuttingPlan(
+        getDb(),
+        officeOf(req),
+        Number(req.params.id),
+        req.body,
+        req.user!.id,
+        req.ip ?? null,
+      );
+      res
+        .status(result.ok ? 200 : result.code)
+        .json(result.ok ? { ok: true } : { error: result.error });
+    },
+  );
 
   /** Delete (soft: void with a standard reason; cloth restored). Same downstream guard. */
   router.delete('/:id', requireRole('admin', 'operator'), (req, res) => {
-    const result = deleteCuttingBatch(getDb(), officeOf(req), Number(req.params.id), req.user!.id, req.ip ?? null);
-    res.status(result.ok ? 200 : result.code).json(result.ok ? { ok: true } : { error: result.error });
+    const result = deleteCuttingBatch(
+      getDb(),
+      officeOf(req),
+      Number(req.params.id),
+      req.user!.id,
+      req.ip ?? null,
+    );
+    res
+      .status(result.ok ? 200 : result.code)
+      .json(result.ok ? { ok: true } : { error: result.error });
   });
 
   router.post('/:id/void', requireRole('admin'), validateBody(voidSchema), (req, res) => {
@@ -69,7 +119,9 @@ export function cuttingRoutes(): Router {
       req.user!.id,
       req.ip ?? null,
     );
-    res.status(result.ok ? 200 : result.code).json(result.ok ? { ok: true } : { error: result.error });
+    res
+      .status(result.ok ? 200 : result.code)
+      .json(result.ok ? { ok: true } : { error: result.error });
   });
 
   return router;

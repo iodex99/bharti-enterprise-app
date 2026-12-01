@@ -47,8 +47,7 @@ function rawLotInfo(
          WHERE id = ? AND office_id = ? AND voided_at IS NULL`,
       )
       .get(lotId, office.id) as
-      | { color_id: number; doc_no: string; width_inch_c: number | null }
-      | undefined;
+      { color_id: number; doc_no: string; width_inch_c: number | null } | undefined;
     if (!p) return null;
     return { colorId: p.color_id, available: bal.bal, widthInchC: p.width_inch_c, label: p.doc_no };
   }
@@ -58,8 +57,7 @@ function rawLotInfo(
        WHERE id = ? AND office_id = ? AND stage = 'RAW' AND voided_at IS NULL`,
     )
     .get(lotId, office.id) as
-    | { color_id: number; doc_no: string; width_inch_c: number | null }
-    | undefined;
+    { color_id: number; doc_no: string; width_inch_c: number | null } | undefined;
   if (!o) return null;
   return { colorId: o.color_id, available: bal.bal, widthInchC: o.width_inch_c, label: o.doc_no };
 }
@@ -91,8 +89,91 @@ function validatePlanSizes(db: Db, input: CuttingPlanInput): string | null {
 /** RAW ledger rows must reuse the model the lot was booked under (the RAW-CLOTH sentinel). */
 function rawLotModelId(db: Db, lotType: 'purchase' | 'opening', lotId: number): number {
   const table = lotType === 'purchase' ? 'purchases' : 'opening_balances';
-  return (db.prepare(`SELECT model_id FROM ${table} WHERE id = ?`).get(lotId) as { model_id: number })
-    .model_id;
+  return (
+    db.prepare(`SELECT model_id FROM ${table} WHERE id = ?`).get(lotId) as { model_id: number }
+  ).model_id;
+}
+
+/**
+ * The code a cloth roll already carries (ADR-051). A roll's FIRST cutting gives it its
+ * code number; every later cutting of the same roll must use that code — it is the same
+ * cloth, so it is the same product. Deleted cuttings don't count, and an edit ignores
+ * the batch being edited (so the only cutting of a roll can still change its code).
+ */
+export function clothCode(
+  db: Db,
+  lotType: 'purchase' | 'opening',
+  lotId: number,
+  excludeBatchId = 0,
+): { code: string; imagePath: string | null } | null {
+  const row = db
+    .prepare(
+      `SELECT m.code, m.image_path AS imagePath
+       FROM cutting_batches b
+       JOIN cutting_lines l ON l.cutting_batch_id = b.id
+       JOIN models m ON m.id = l.model_id
+       WHERE b.raw_lot_type = ? AND b.raw_lot_id = ? AND b.voided_at IS NULL AND b.id != ?
+       ORDER BY b.id, l.id
+       LIMIT 1`,
+    )
+    .get(lotType, lotId, excludeBatchId) as { code: string; imagePath: string | null } | undefined;
+  return row ?? null;
+}
+
+/**
+ * How a roll was last cut — sizes, cloth per piece, pieces across the width — so the next
+ * cutting of the same roll starts from it (ADR-051). Empty for a roll never cut.
+ */
+export function lastCutTemplate(
+  db: Db,
+  lotType: 'purchase' | 'opening',
+  lotId: number,
+  excludeBatchId = 0,
+): Array<{ sizeId: number; clothPerPcInchC: number | null; widthCount: number | null }> {
+  const last = db
+    .prepare(
+      `SELECT id FROM cutting_batches
+       WHERE raw_lot_type = ? AND raw_lot_id = ? AND voided_at IS NULL AND id != ?
+       ORDER BY id DESC LIMIT 1`,
+    )
+    .get(lotType, lotId, excludeBatchId) as { id: number } | undefined;
+  if (!last) return [];
+  return db
+    .prepare(
+      `SELECT l.size_id AS sizeId, l.cloth_per_pc_inch_c AS clothPerPcInchC,
+              l.width_count AS widthCount
+       FROM cutting_lines l JOIN sizes s ON s.id = l.size_id
+       WHERE l.cutting_batch_id = ? AND s.deleted_at IS NULL AND s.is_active = 1
+       ORDER BY s.sort_order, s.code`,
+    )
+    .all(last.id) as Array<{
+    sizeId: number;
+    clothPerPcInchC: number | null;
+    widthCount: number | null;
+  }>;
+}
+
+/** One cloth = one code: every size uses the same code, and a cut roll keeps its code. */
+function codeRuleError(
+  db: Db,
+  input: CuttingPlanInput,
+  excludeBatchId = 0,
+): { code: 400 | 409; error: string } | null {
+  const codes = new Set(input.lines.map((l) => l.code.trim().toUpperCase()));
+  if (codes.size > 1) {
+    return {
+      code: 400,
+      error: 'One cloth carries one code number — use the same code for every size.',
+    };
+  }
+  const fixed = clothCode(db, input.rawLotType, input.rawLotId, excludeBatchId);
+  if (fixed && fixed.code.toUpperCase() !== [...codes][0]) {
+    return {
+      code: 409,
+      error: `This cloth was already cut as code ${fixed.code} — its code stays ${fixed.code}.`,
+    };
+  }
+  return null;
 }
 
 /** Insert the lines + their ledger movements for a batch. Runs inside the caller's tx. */
@@ -150,6 +231,8 @@ export function createCuttingPlan(
   if (!lot) return { ok: false, code: 400, error: 'Cloth batch not found in this office.' };
   const sizeErr = validatePlanSizes(db, input);
   if (sizeErr) return { ok: false, code: 400, error: sizeErr };
+  const codeErr = codeRuleError(db, input);
+  if (codeErr) return { ok: false, ...codeErr };
 
   const consumed = planConsumptionInchC(input.lines);
   if (consumed <= 0) return { ok: false, code: 400, error: 'The plan consumes no cloth.' };
@@ -167,7 +250,12 @@ export function createCuttingPlan(
     const tx = db.transaction(() => {
       docNo = nextDocNo(db, 'cutting', office);
       // header model_id (legacy NOT NULL) carries the first line's model
-      const firstModelId = modelIdForCode(db, input.lines[0]!.code, userId, input.lines[0]!.imagePath);
+      const firstModelId = modelIdForCode(
+        db,
+        input.lines[0]!.code,
+        userId,
+        input.lines[0]!.imagePath,
+      );
       const info = db
         .prepare(
           `INSERT INTO cutting_batches (doc_no, office_id, cut_date, raw_lot_type, raw_lot_id,
@@ -251,9 +339,16 @@ function downstreamBlock(db: Db, batchId: number, docNo: string): string | null 
 }
 
 /** Reverse a batch's ledger effect (restore RAW, remove CUT). Runs inside the caller's tx. */
-function reverseBatch(db: Db, office: Office, batch: Record<string, unknown>, userId: number): void {
+function reverseBatch(
+  db: Db,
+  office: Office,
+  batch: Record<string, unknown>,
+  userId: number,
+): void {
   const lines = db
-    .prepare('SELECT id, size_id, model_id, actual_pcs FROM cutting_lines WHERE cutting_batch_id = ?')
+    .prepare(
+      'SELECT id, size_id, model_id, actual_pcs FROM cutting_lines WHERE cutting_batch_id = ?',
+    )
     .all(batch.id as number) as Array<{
     id: number;
     size_id: number;
@@ -279,7 +374,11 @@ function reverseBatch(db: Db, office: Office, batch: Record<string, unknown>, us
   movements.push({
     stage: 'RAW',
     officeId: office.id,
-    modelId: rawLotModelId(db, batch.raw_lot_type as 'purchase' | 'opening', batch.raw_lot_id as number),
+    modelId: rawLotModelId(
+      db,
+      batch.raw_lot_type as 'purchase' | 'opening',
+      batch.raw_lot_id as number,
+    ),
     colorId: batch.color_id as number,
     sizeId: null,
     lotType: batch.raw_lot_type as 'purchase' | 'opening',
@@ -313,6 +412,8 @@ export function editCuttingPlan(
   if (sizeErr) return { ok: false, code: 400, error: sizeErr };
   const newLot = rawLotInfo(db, office, input.rawLotType, input.rawLotId);
   if (!newLot) return { ok: false, code: 400, error: 'Cloth batch not found in this office.' };
+  const codeErr = codeRuleError(db, input, batchId);
+  if (codeErr) return { ok: false, ...codeErr };
   const consumed = planConsumptionInchC(input.lines);
   if (consumed <= 0) return { ok: false, code: 400, error: 'The plan consumes no cloth.' };
 
@@ -335,7 +436,12 @@ export function editCuttingPlan(
       }
       // 3) replace lines + header (doc_no unchanged)
       db.prepare('DELETE FROM cutting_lines WHERE cutting_batch_id = ?').run(batchId);
-      const firstModelId = modelIdForCode(db, input.lines[0]!.code, userId, input.lines[0]!.imagePath);
+      const firstModelId = modelIdForCode(
+        db,
+        input.lines[0]!.code,
+        userId,
+        input.lines[0]!.imagePath,
+      );
       db.prepare(
         `UPDATE cutting_batches SET cut_date = ?, raw_lot_type = ?, raw_lot_id = ?, model_id = ?,
           color_id = ?, meters_used_cm = ?, consumed_inch_c = ?, notes = ? WHERE id = ?`,
@@ -375,7 +481,12 @@ export function editCuttingPlan(
         action: 'update',
         entityType: 'cutting_batch',
         entityId: batchId,
-        old: { lines: oldLines, consumedInchC: batch.consumed_inch_c, rawLotType: batch.raw_lot_type, rawLotId: batch.raw_lot_id },
+        old: {
+          lines: oldLines,
+          consumedInchC: batch.consumed_inch_c,
+          rawLotType: batch.raw_lot_type,
+          rawLotId: batch.raw_lot_id,
+        },
         new: { consumedInchC: consumed, ...input },
         ip,
       });
@@ -420,7 +531,14 @@ export function voidCuttingBatch(
     db.prepare(
       'UPDATE cutting_batches SET voided_at = ?, void_reason = ?, voided_by = ? WHERE id = ?',
     ).run(nowIso(), reason, userId, batchId);
-    audit(db, { userId, action: 'void', entityType: 'cutting_batch', entityId: batchId, new: { reason }, ip });
+    audit(db, {
+      userId,
+      action: 'void',
+      entityType: 'cutting_batch',
+      entityId: batchId,
+      new: { reason },
+      ip,
+    });
   });
   tx();
   return { ok: true, id: batchId };
@@ -473,8 +591,7 @@ export function listCuttingBatches(
     b.totalPcs = lines.reduce((s, l) => s + (l.qtyPcs as number), 0);
     // pieces from this batch already gone downstream? (drives the Edit/Delete buttons)
     b.editable =
-      !b.voidedAt &&
-      lines.every((l) => (l.remainingPcs as number) === (l.qtyPcs as number));
+      !b.voidedAt && lines.every((l) => (l.remainingPcs as number) === (l.qtyPcs as number));
   }
   return batches;
 }

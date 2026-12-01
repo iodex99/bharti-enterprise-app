@@ -5,6 +5,17 @@ commit messages; this file is the human-curated history.
 
 ## Unreleased
 
+- 2026-12-01 — **Cutting starts from the cloth photos; a cut roll keeps its code and its
+  sizes; receiving goods needs no photo.** + New cutting opens on photo tiles of every
+  roll still in stock (the purchase photo, colour, length left, width; used-up rolls drop
+  out). A roll's first cutting types its code number — one code per cloth, entered once —
+  and every later cutting of that roll shows it locked (🔒 on the tile and the form) and
+  starts with its sizes, cloth per piece and pieces across filled in, so only the pieces
+  are typed. The product photo defaults to the cloth's purchase photo. Server enforces it:
+  mixed codes in one cutting → 400, a different code on a cut roll → 409; deleting every
+  cutting of a roll frees it. New `GET /api/cutting/cloth-code`; raw lots carry
+  `fixedCode`. Receiving goods no longer asks for a photo — the code's photo is shown
+  instead (receipt `imagePath` optional; old receipt photos kept). ADR-051, ADR-052.
 - 2026-12-01 — **Take a photo with the camera, and reference photos in every list.**
   On a phone every photo box now offers **Take photo** (opens the rear camera directly)
   and **From gallery**; big camera shots are scaled down in the browser before upload

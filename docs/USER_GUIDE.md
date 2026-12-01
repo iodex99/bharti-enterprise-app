@@ -57,15 +57,20 @@ cloth is just cloth until it is cut. It immediately appears in **Inventory → R
 Material** (by color and vendor, with its width).
 
 ### 2. Cutting — where the code number is given
-**Production → Cutting → + New cutting.** Pick the roll being cut — the list shows each
-roll by its **colour, how much is left and how wide it is**, which is how you recognise
-it on the shelf. For each size line:
+**Production → Cutting → + New cutting.** The screen opens on **photos of every roll of
+cloth in stock** — the photo taken at purchase, with its colour, how much is left and how
+wide it is. **Tap the roll you are cutting.** A roll that is used up no longer appears.
 
-- type the **CODE NUMBER** in the box beside the size — that code + size (e.g. `315-XS`)
-  becomes the **size-code** the goods carry everywhere from here on;
-- add the **product photo** there — it follows the code on every later screen;
-- enter the pieces cut, the length one piece takes in **inches**, and **how many pieces
-  fit side-by-side across the cloth width**.
+- **First time this roll is cut:** type its **CODE NUMBER** once — every size you cut
+  becomes code + size (e.g. `315-HR`), the **size-code** the goods carry from here on.
+- **Roll cut before:** its code is shown **locked 🔒** (also on its photo tile) — one roll
+  of cloth is always one code. Its sizes, cloth per piece and pieces across are **filled
+  in from the last cutting** — just enter how many pieces you cut (change anything else
+  if needed).
+- The **product photo** is filled in with the cloth's purchase photo — keep it, or take a
+  new one.
+- For each size: the pieces cut, the length one piece takes in **inches**, and **how many
+  pieces fit side-by-side across the cloth width**.
 
 The app works out the cloth used by itself (pieces ÷ across-the-width, times inches per
 piece) and shows **how much will be left on the roll** — it refuses an entry that needs
@@ -89,8 +94,8 @@ while the contractor got everything in one go.
 
 A job card that nothing has been received against can be **edited or deleted**.
 
-When goods come back, open the job → **Receive goods**. **A photo of the returned goods
-is required** — every code's return is photographed, and the checker refers to it later.
+When goods come back, open the job → **Receive goods**. **No photo is needed** — the
+form shows the code's photo (the cloth photo from the purchase), and so does checking.
 Partial deliveries are normal — receive 2 dz today, 3 dz tomorrow; the job stays open
 until everything is settled. Two special cases:
 - **Unstitched return** — contractor returns cut-but-unstitched pieces; they go back to

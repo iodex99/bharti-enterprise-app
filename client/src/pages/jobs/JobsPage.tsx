@@ -22,7 +22,7 @@ import {
   Select,
   TextInput,
 } from '../../components/ui';
-import { DzPcInput, ImageInput, MoneyInput } from '../../components/inputs';
+import { DzPcInput, MoneyInput } from '../../components/inputs';
 import { MasterSelect } from '../../components/MasterSelect';
 import { useMasterOptions } from '../../api/masters';
 import { useProducts } from '../../api/products';
@@ -737,7 +737,7 @@ type ReceiptRow = {
   returnType: string;
 };
 
-/** A receipt's pieces are fixed (checkers work from them); its date, photo and notes are not. */
+/** A receipt's pieces are fixed (checkers work from them); its date and notes are not. */
 function EditReceiptModal({
   receipt,
   onClose,
@@ -749,12 +749,16 @@ function EditReceiptModal({
 }) {
   const queryClient = useQueryClient();
   const [receiptDate, setReceiptDate] = useState(receipt.receiptDate);
-  const [imagePath, setImagePath] = useState<string | null>(receipt.imagePath);
   const [notes, setNotes] = useState(receipt.notes ?? '');
   const [error, setError] = useState('');
   const save = useMutation({
     mutationFn: () =>
-      api.put(`/api/jobs/receipts/${receipt.id}`, { receiptDate, imagePath, notes }),
+      // an old receipt photo (from before ADR-052) is kept as it is
+      api.put(`/api/jobs/receipts/${receipt.id}`, {
+        receiptDate,
+        imagePath: receipt.imagePath,
+        notes,
+      }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['jobs'] });
       void queryClient.invalidateQueries({ queryKey: ['checking'] });
@@ -767,10 +771,6 @@ function EditReceiptModal({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (!imagePath) {
-            setError('A photo of the returned goods is required.');
-            return;
-          }
           save.mutate();
         }}
         className="space-y-4"
@@ -785,9 +785,6 @@ function EditReceiptModal({
             onChange={(e) => setReceiptDate(e.target.value)}
             required
           />
-        </Field>
-        <Field label="Photo of the returned goods">
-          <ImageInput path={imagePath} onChange={setImagePath} />
         </Field>
         <Field label="Notes">
           <TextInput value={notes} onChange={(e) => setNotes(e.target.value)} />
@@ -997,7 +994,6 @@ function ReceiveModal({
   onDone: () => void;
 }) {
   const [receiptDate, setReceiptDate] = useState(todayIST());
-  const [imagePath, setImagePath] = useState<string | null>(null);
   const [rows, setRows] = useState(
     job.lines
       .filter((l) => l.pendingPcs > 0 || l.excessPcs === 0)
@@ -1017,7 +1013,6 @@ function ReceiveModal({
     mutationFn: () =>
       api.post(`/api/jobs/${job.id}/receipts`, {
         receiptDate,
-        imagePath,
         notes: '',
         lines: rows
           .filter((r) => r.qtyPcs)
@@ -1042,10 +1037,6 @@ function ReceiveModal({
             setError('Enter at least one received quantity.');
             return;
           }
-          if (!imagePath) {
-            setError('Take a photo of the returned goods first.');
-            return;
-          }
           save.mutate();
         }}
         className="space-y-4"
@@ -1058,12 +1049,26 @@ function ReceiveModal({
             required
           />
         </Field>
-        <Field
-          label="Photo of the returned goods (required)"
-          hint="Every code's return is photographed — the checker refers to it"
-        >
-          <ImageInput path={imagePath} onChange={setImagePath} />
-        </Field>
+        {/* no photo to take (ADR-052): the code's photo from the purchase identifies it */}
+        <div className="flex items-center gap-3 rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-700">
+          {job.modelImagePath ? (
+            <PhotoThumb
+              src={job.modelImagePath}
+              title={`${job.modelCode} ${job.colorName}`}
+              size={56}
+            />
+          ) : (
+            <span
+              aria-hidden
+              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-white text-2xl"
+            >
+              🧵
+            </span>
+          )}
+          <span>
+            <strong>{job.modelCode}</strong> {job.colorName} · {job.contractorName}
+          </span>
+        </div>
         <div className="space-y-3">
           {rows.map((r, i) => {
             const excess =

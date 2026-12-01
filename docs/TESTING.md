@@ -51,6 +51,14 @@ balance edits; every reconciliation check green at the end. Reference photos rea
 lists: raw lots (purchase photo), contractor + staff statement entries/breakdown (code
 photo, null for payments), discrepancies and opening balances.
 
+**Cloth codes (`cutting.test.ts`, ADR-051):** mixed codes in one cutting → 400; a roll's
+first cutting sets its code, later cuttings with another code → 409 (and the first can no
+longer re-code it), the only cutting of a roll can still be re-coded, deleting all its
+cuttings frees it; `cloth-code` returns the last cut's sizes/cloth per pc/across; raw lots
+carry `fixedCode`. E2E (`cutting.spec.ts`): a new cutting is made by tapping the roll's
+photo tile; cutting the same roll again shows the code locked and the geometry filled in.
+Receipts without a photo are accepted (ADR-052; jobs/full-chain specs no longer upload).
+
 **Photos (`e2e/photo-camera.spec.ts`):** on a phone, Take photo opens the chooser with
 `capture=environment` and From gallery without it (mobile project only); a purchase
 saved with a photo shows it in the list, and tapping it opens the full-screen viewer,

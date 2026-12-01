@@ -259,8 +259,8 @@ export type JobEditInput = z.infer<typeof jobEditSchema>;
 
 export const jobReceiptSchema = z.object({
   receiptDate: businessDate,
-  /** photo of the returned goods — REQUIRED: every model's return is photographed */
-  imagePath: z.string().trim().min(1, 'Take a photo of the returned goods').max(300),
+  /** optional (ADR-052): the code's photo — from the purchase — is shown instead */
+  imagePath: z.string().trim().max(300).nullish(),
   notes: optionalText(500),
   lines: z
     .array(
@@ -306,7 +306,7 @@ export type PaymentEditInput = z.infer<typeof paymentEditSchema>;
 /** A receipt's pieces are fixed once recorded (checkers work from them); its paperwork is not. */
 export const receiptEditSchema = z.object({
   receiptDate: businessDate,
-  imagePath: z.string().trim().min(1, 'A photo of the returned goods is required').max(300),
+  imagePath: z.string().trim().max(300).nullish(),
   notes: optionalText(300),
 });
 export type ReceiptEditInput = z.infer<typeof receiptEditSchema>;

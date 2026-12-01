@@ -161,6 +161,12 @@ restart check and watching one real push land (go-live checklist items 3 and 14)
   under Pending Dues; phone bottom bar, 44px targets, status chips, folded filters,
   in-app photo viewer.
 
+**Cloth-first cutting (2026-12-01, ADR-051/052):** + New cutting opens on photo tiles of
+the cloth in stock; one code per roll, typed only on its first cutting and locked after;
+the next cutting of a roll is pre-filled from its last one; product photo defaults to the
+purchase photo; receiving goods needs no photo (the code's photo is shown). 739 server
+tests, 54 e2e green.
+
 **Photos round (2026-12-01, ADR-050):** Take photo (camera) / From gallery on phones with
 in-browser downscale; reference photos in every list via `photos(row)` on
 DataTable/MiniTable (all size-codes on cutting; packing tables, raw stock, discrepancies,

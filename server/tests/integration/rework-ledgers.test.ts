@@ -408,11 +408,19 @@ describe('edits everywhere — through the ledger only', () => {
       .prepare('SELECT receipt_date, image_path FROM job_receipts WHERE id = ?')
       .get(receiptId);
     expect(row).toEqual({ receipt_date: '2026-08-04', image_path: '/uploads/2026-08/better.webp' });
+    // a photo is optional now (ADR-052) — clearing it is allowed
     const noPhoto = await request(ctx.app)
       .put(`/api/jobs/receipts/${receiptId}`)
       .set('Cookie', operator)
       .send({ receiptDate: '2026-08-04', imagePath: '', notes: '' });
-    expect(noPhoto.status).toBe(400);
+    expect(noPhoto.status).toBe(200);
+    expect(
+      (
+        ctx.db.prepare('SELECT image_path FROM job_receipts WHERE id = ?').get(receiptId) as {
+          image_path: string | null;
+        }
+      ).image_path,
+    ).toBeNull();
   });
 
   it('check issue: checker/quantity before results (stock moves back and out), rate after', async () => {

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import clsx from 'clsx';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   clothRequiredInchC,
@@ -19,7 +20,6 @@ import {
   Modal,
   PageHeader,
   PhotoThumb,
-  Select,
   TextInput,
 } from '../../components/ui';
 import { DzPcInput, ImageInput, InchesInput } from '../../components/inputs';
@@ -27,10 +27,11 @@ import { MasterSelect } from '../../components/MasterSelect';
 import { VoidModal } from '../purchases/PurchasesPage';
 
 /**
- * Cutting v2 (ADR-030/031): the entry IS the cutting — recording it consumes the cloth
- * and creates the cut pieces at once. The CODE NUMBER is typed on each size line (with
- * its photo) and becomes the "size-code" used everywhere. Entries can be edited or
- * deleted while none of their pieces have gone to a contractor.
+ * Cutting v2 (ADR-030/031/051): the entry IS the cutting — recording it consumes the
+ * cloth and creates the cut pieces at once. A new cutting starts from the photos of the
+ * cloth in stock; the CODE NUMBER is typed once — only on a roll's first cutting, after
+ * which the roll keeps that code — and becomes the "size-code" used everywhere. Entries
+ * can be edited or deleted while none of their pieces have gone to a contractor.
  */
 
 type CutLine = {
@@ -75,6 +76,10 @@ type RawLot = {
   vendorName: string | null;
   widthInchC: number | null;
   qtyInchC: number;
+  /** the photo taken at purchase (bill / cloth) */
+  imagePath: string | null;
+  /** the code this roll is fixed to by its first cutting (ADR-051) */
+  fixedCode: string | null;
 };
 
 export default function CuttingPage() {
@@ -320,21 +325,117 @@ export default function CuttingPage() {
 
 type PlanLine = {
   sizeId: number | null;
-  code: string;
   pcs: number | null;
   clothPerPcInchC: number | null;
   widthCount: string;
-  imagePath: string | null;
 };
 
 const EMPTY_LINE: PlanLine = {
   sizeId: null,
-  code: '',
   pcs: null,
   clothPerPcInchC: null,
   widthCount: '',
-  imagePath: null,
 };
+
+const lotKeyOf = (l: { lotType: string; lotId: number }) => `${l.lotType}-${l.lotId}`;
+
+/** GET /api/cutting/cloth-code — the roll's fixed code + how it was last cut (ADR-051). */
+type ClothInfo = {
+  code: string | null;
+  imagePath: string | null;
+  lines: Array<{ sizeId: number; clothPerPcInchC: number | null; widthCount: number | null }>;
+};
+
+/**
+ * The cloth picker (ADR-051): every roll still in stock as a photo tile — the photo taken
+ * at purchase, its colour, what is left and how wide it is. A roll that is used up drops
+ * out of the list on its own (the stock query only returns lots with cloth left). A roll
+ * that was cut before shows the code it is fixed to.
+ */
+function ClothPicker({
+  lots,
+  loading,
+  selectedKey,
+  onPick,
+}: {
+  lots: RawLot[];
+  loading: boolean;
+  selectedKey: string;
+  onPick: (key: string) => void;
+}) {
+  if (loading) return <p className="py-6 text-center text-sm text-gray-500">Loading cloth…</p>;
+  if (lots.length === 0) {
+    return (
+      <p className="rounded-xl bg-amber-50 px-4 py-6 text-center text-sm text-amber-800">
+        No cloth in stock. Record a purchase first — its photo will show up here.
+      </p>
+    );
+  }
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+      {lots.map((l) => {
+        const key = lotKeyOf(l);
+        const selected = key === selectedKey;
+        return (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={selected}
+            aria-label={`${l.colorName} · ${formatLen(l.qtyInchC)} left${
+              l.fixedCode ? ` · code ${l.fixedCode}` : ''
+            } · ${l.purchaseDocNo ?? l.openingDocNo ?? ''}`}
+            onClick={() => onPick(key)}
+            className={clsx(
+              'overflow-hidden rounded-xl border-2 bg-white text-left transition active:scale-[0.98]',
+              selected
+                ? 'border-violet-600 ring-2 ring-violet-200'
+                : 'border-gray-200 hover:border-violet-300',
+            )}
+          >
+            <div className="relative aspect-square w-full bg-gray-100">
+              {l.imagePath ? (
+                <img
+                  src={l.imagePath}
+                  alt=""
+                  loading="lazy"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-gray-400">
+                  <span className="text-3xl" aria-hidden>
+                    🧵
+                  </span>
+                  <span className="text-xs">No photo</span>
+                </div>
+              )}
+              {l.fixedCode && (
+                <span className="absolute left-1.5 top-1.5 rounded-md bg-gray-900/80 px-1.5 py-0.5 text-xs font-semibold text-white">
+                  🔒 {l.fixedCode}
+                </span>
+              )}
+              {selected && (
+                <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-violet-600 text-sm text-white">
+                  ✓
+                </span>
+              )}
+            </div>
+            <div className="space-y-0.5 p-2">
+              <p className="truncate text-sm font-semibold text-gray-900">{l.colorName}</p>
+              <p className="text-xs text-gray-600">
+                <span className="font-medium text-blue-700">{formatLen(l.qtyInchC)}</span> left
+                {l.widthInchC ? ` · ${formatInchC(l.widthInchC)} wide` : ''}
+              </p>
+              <p className="truncate font-mono text-[11px] text-gray-400">
+                {l.purchaseDocNo ?? `${l.openingDocNo ?? ''} (opening)`}
+                {l.vendorName ? ` · ${l.vendorName}` : ''}
+              </p>
+            </div>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 function PlanModal({
   open,
@@ -349,28 +450,63 @@ function PlanModal({
 }) {
   const [cutDate, setCutDate] = useState(batch?.cutDate ?? todayIST());
   const [lotKey, setLotKey] = useState(batch ? `${batch.rawLotType}-${batch.rawLotId}` : '');
+  // a new cutting opens on the cloth photos; an edit opens on the form
+  const [picking, setPicking] = useState(!batch);
   const [notes, setNotes] = useState(batch?.notes ?? '');
+  const [typedCode, setTypedCode] = useState(batch?.lines[0]?.code ?? '');
+  // undefined = not touched, so the code's existing photo shows until the user changes it
+  const [photoOverride, setPhotoOverride] = useState<string | null | undefined>(
+    batch ? (batch.lines[0]?.imagePath ?? null) : undefined,
+  );
   const [lines, setLines] = useState<PlanLine[]>(
     batch
       ? batch.lines.map((l) => ({
           sizeId: l.sizeId,
-          code: l.code ?? '',
           pcs: l.qtyPcs,
           clothPerPcInchC: l.clothPerPcInchC,
           widthCount: String(l.widthCount ?? ''),
-          imagePath: l.imagePath,
         }))
       : [{ ...EMPTY_LINE }],
   );
   const [error, setError] = useState('');
+  // the size inputs read their value once when they mount; bumping this remounts them
+  // when lines are filled in from the roll's last cutting
+  const [linesRev, setLinesRev] = useState(0);
 
-  const { data: rawData } = useQuery({
+  const { data: rawData, isLoading: lotsLoading } = useQuery({
     queryKey: ['stock', 'raw-lots'],
     queryFn: () => api.get<{ lots: RawLot[] }>('/api/stock/raw'),
     enabled: open,
   });
   const lots = rawData?.lots ?? [];
-  const selectedLot = lots.find((l) => `${l.lotType}-${l.lotId}` === lotKey) ?? null;
+  const selectedLot = lots.find((l) => lotKeyOf(l) === lotKey) ?? null;
+
+  // the code this roll is fixed to by an earlier cutting (null = first cutting of the roll),
+  // and how it was last cut
+  const queryClient = useQueryClient();
+  const [lotType, lotIdStr] = lotKey.split('-');
+  const clothQuery = (key: string) => {
+    const [type, id] = key.split('-');
+    return {
+      queryKey: ['cutting', 'cloth-code', key, batch?.id ?? 0],
+      queryFn: () =>
+        api.get<ClothInfo>(
+          `/api/cutting/cloth-code?lotType=${type}&lotId=${id}&excludeBatchId=${batch?.id ?? 0}`,
+        ),
+    };
+  };
+  const { data: fixed, isFetching: fixedLoading } = useQuery({
+    ...clothQuery(lotKey),
+    enabled: open && !!lotKey,
+  });
+  const fixedCode = fixed?.code ?? null;
+  const code = fixedCode ?? typedCode;
+  // The product photo starts as the cloth's PURCHASE photo — that roll is what is being cut.
+  // A roll cut before keeps its code's photo (normally that same purchase photo), so a
+  // photo someone replaced later is not silently overwritten by a re-cut.
+  const purchasePhoto = selectedLot?.imagePath ?? null;
+  const defaultPhoto = fixedCode ? (fixed?.imagePath ?? purchasePhoto) : purchasePhoto;
+  const photo = photoOverride !== undefined ? photoOverride : defaultPhoto;
 
   const lineCost = (l: PlanLine): number =>
     l.pcs && l.clothPerPcInchC && Number(l.widthCount) > 0
@@ -380,28 +516,27 @@ function PlanModal({
 
   // when editing on the SAME lot, the batch's own cloth comes back first
   const lotAvailable = useMemo(() => {
-    if (!selectedLot) return 0;
     const own =
       batch && `${batch.rawLotType}-${batch.rawLotId}` === lotKey ? batch.consumedInchC : 0;
-    return selectedLot.qtyInchC + own;
+    return (selectedLot?.qtyInchC ?? 0) + own;
   }, [selectedLot, batch, lotKey]);
   const remaining = lotAvailable - requiredInchC;
 
   const save = useMutation({
     mutationFn: () => {
-      const [lotType, lotId] = lotKey.split('-');
       const payload = {
         cutDate,
         rawLotType: lotType as 'purchase' | 'opening',
-        rawLotId: Number(lotId),
+        rawLotId: Number(lotIdStr),
         notes,
+        // one cloth = one code: every size line carries the same code and photo
         lines: lines.map((l) => ({
           sizeId: l.sizeId,
-          code: l.code.trim().toUpperCase(),
+          code: code.trim().toUpperCase(),
           qtyPcs: l.pcs,
           clothPerPcInchC: l.clothPerPcInchC,
           widthCount: Number(l.widthCount),
-          imagePath: l.imagePath,
+          imagePath: photo,
         })),
       };
       return batch
@@ -415,31 +550,108 @@ function PlanModal({
     onError: (err) => setError(err instanceof ApiError ? err.message : 'Save failed.'),
   });
 
+  // the roll being edited may be fully used by this very batch — then it is not "in stock"
+  const editingOwnRoll = !!batch && `${batch.rawLotType}-${batch.rawLotId}` === lotKey;
+  const summary = selectedLot
+    ? {
+        photo: selectedLot.imagePath,
+        color: selectedLot.colorName,
+        detail: `${formatLen(lotAvailable)} available${
+          selectedLot.widthInchC ? ` · ${formatInchC(selectedLot.widthInchC)} wide` : ''
+        }`,
+        doc: selectedLot.purchaseDocNo ?? selectedLot.openingDocNo ?? '',
+      }
+    : editingOwnRoll && batch
+      ? {
+          photo: null,
+          color: batch.colorName,
+          detail: `${formatLen(lotAvailable)} available`,
+          doc: batch.rawDocNo,
+        }
+      : null;
+
+  const title = batch ? `Edit cutting ${batch.docNo}` : 'New cutting';
+
+  if (picking) {
+    return (
+      <Modal title={title} open={open} onClose={onClose} wide>
+        <div className="space-y-3">
+          <p className="text-sm text-gray-600">
+            Tap the cloth you are cutting. Only cloth still in stock is shown.
+          </p>
+          <ClothPicker
+            lots={lots}
+            loading={lotsLoading}
+            selectedKey={lotKey}
+            onPick={(key) => {
+              if (key !== lotKey) {
+                setLotKey(key);
+                // a different roll: forget any photo choice made for the previous one
+                setPhotoOverride(undefined);
+                // a roll cut before remembers its sizes, cloth per piece and pieces
+                // across — a new cutting starts from them; only the pieces are typed
+                if (!batch) {
+                  setLines([{ ...EMPTY_LINE }]);
+                  setLinesRev((r) => r + 1);
+                  void queryClient
+                    .fetchQuery(clothQuery(key))
+                    .then((info) => {
+                      if (info.lines.length === 0) return;
+                      setLinesRev((r) => r + 1);
+                      setLines((current) =>
+                        // the user already started typing — leave their lines alone
+                        current.some((l) => l.sizeId || l.pcs || l.clothPerPcInchC)
+                          ? current
+                          : info.lines.map((t) => ({
+                              sizeId: t.sizeId,
+                              pcs: null,
+                              clothPerPcInchC: t.clothPerPcInchC,
+                              widthCount: t.widthCount ? String(t.widthCount) : '',
+                            })),
+                      );
+                    })
+                    .catch(() => undefined);
+                }
+              }
+              setError('');
+              setPicking(false);
+            }}
+          />
+          {batch && (
+            <Button
+              type="button"
+              variant="secondary"
+              className="w-full"
+              onClick={() => setPicking(false)}
+            >
+              Keep the current cloth
+            </Button>
+          )}
+        </div>
+      </Modal>
+    );
+  }
+
   return (
-    <Modal
-      title={batch ? `Edit cutting ${batch.docNo}` : 'New cutting'}
-      open={open}
-      onClose={onClose}
-      wide
-    >
+    <Modal title={title} open={open} onClose={onClose} wide>
       <form
         onSubmit={(e) => {
           e.preventDefault();
           if (!lotKey) {
-            setError('Pick the cloth batch being cut.');
+            setError('Pick the cloth being cut.');
+            return;
+          }
+          if (fixedLoading) {
+            setError('Still checking this cloth — try again in a moment.');
+            return;
+          }
+          if (!code.trim()) {
+            setError('Type the code number for this cloth.');
             return;
           }
           for (const l of lines) {
-            if (
-              !l.sizeId ||
-              !l.code.trim() ||
-              !l.pcs ||
-              !l.clothPerPcInchC ||
-              !Number(l.widthCount)
-            ) {
-              setError(
-                'Every line needs size, code number, pieces, cloth per piece and pieces across the width.',
-              );
+            if (!l.sizeId || !l.pcs || !l.clothPerPcInchC || !Number(l.widthCount)) {
+              setError('Every size needs pieces, cloth per piece and pieces across the width.');
               return;
             }
           }
@@ -451,7 +663,57 @@ function PlanModal({
         }}
         className="space-y-4"
       >
+        {/* the chosen cloth */}
+        {summary && (
+          <div className="flex items-center gap-3 rounded-xl border border-violet-200 bg-violet-50/50 p-2.5">
+            {summary.photo ? (
+              <PhotoThumb src={summary.photo} title={`${summary.color} cloth`} size={56} />
+            ) : (
+              <span
+                aria-hidden
+                className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-white text-2xl"
+              >
+                🧵
+              </span>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold text-gray-900">{summary.color}</p>
+              <p className="text-xs text-gray-600">{summary.detail}</p>
+              <p className="font-mono text-[11px] text-gray-400">{summary.doc}</p>
+            </div>
+            <Button type="button" variant="ghost" onClick={() => setPicking(true)}>
+              Change cloth
+            </Button>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <Field
+            label="Code number"
+            hint={
+              fixedCode
+                ? 'Fixed — this cloth was cut before under this code'
+                : 'First cutting of this cloth — the code you type stays with it'
+            }
+          >
+            {fixedCode ? (
+              <div
+                aria-label="Code number"
+                className="flex h-11 items-center gap-2 rounded-lg border border-gray-200 bg-gray-100 px-3 font-semibold text-gray-800"
+              >
+                <span aria-hidden>🔒</span>
+                {fixedCode}
+              </div>
+            ) : (
+              <TextInput
+                aria-label="Code number"
+                value={typedCode}
+                placeholder={fixedLoading ? 'Checking…' : 'e.g. 315'}
+                disabled={fixedLoading}
+                onChange={(e) => setTypedCode(e.target.value)}
+              />
+            )}
+          </Field>
           <Field label="Cut date">
             <TextInput
               type="date"
@@ -460,43 +722,34 @@ function PlanModal({
               required
             />
           </Field>
-          <Field
-            label="Cloth batch"
-            hint={
-              selectedLot?.widthInchC
-                ? `Cloth width ${formatInchC(selectedLot.widthInchC)}`
-                : undefined
-            }
-          >
-            <Select value={lotKey} onChange={(e) => setLotKey(e.target.value)}>
-              <option value="" disabled>
-                — select the roll being cut —
-              </option>
-              {/* the cutter recognises a roll by its colour and how much is left — batch
-                  numbers are bookkeeping and only made this list harder to read */}
-              {lots.map((l) => (
-                <option key={`${l.lotType}-${l.lotId}`} value={`${l.lotType}-${l.lotId}`}>
-                  {l.colorName} · {formatLen(l.qtyInchC)} left
-                  {l.widthInchC ? ` · ${formatInchC(l.widthInchC)} wide` : ''}
-                </option>
-              ))}
-              {batch && !lots.some((l) => `${l.lotType}-${l.lotId}` === lotKey) && (
-                <option value={lotKey}>{batch.colorName} · the roll already being cut</option>
-              )}
-            </Select>
-          </Field>
           <Field label="Notes">
             <TextInput value={notes} onChange={(e) => setNotes(e.target.value)} />
           </Field>
         </div>
 
+        <Field
+          label={
+            fixedCode
+              ? `Photo of code ${fixedCode} (shown everywhere this code appears)`
+              : 'Photo for this code — the cloth photo from the purchase (change it if you like)'
+          }
+        >
+          <ImageInput path={photo} onChange={(p) => setPhotoOverride(p)} />
+        </Field>
+
         <div>
           <p className="mb-2 text-sm font-medium text-gray-700">
-            Sizes cut — type the CODE NUMBER beside each size (that becomes the size-code)
+            Sizes cut{code.trim() ? ` — each becomes ${code.trim().toUpperCase()}-SIZE` : ''}
           </p>
+          {!batch && (fixed?.lines.length ?? 0) > 0 && (
+            <p className="mb-2 text-xs text-gray-500">
+              Sizes, cloth per piece and pieces across are filled in from the last cutting of this
+              cloth — just enter the pieces.
+            </p>
+          )}
           <div className="space-y-3">
             {lines.map((line, i) => (
-              <div key={i} className="rounded-xl border border-gray-200 p-3">
+              <div key={`${linesRev}-${i}`} className="rounded-xl border border-gray-200 p-3">
                 <div className="flex flex-wrap items-end gap-2">
                   <div className="w-24">
                     <Field label="Size">
@@ -506,20 +759,6 @@ function PlanModal({
                         onChange={(v) => {
                           const next = [...lines];
                           next[i] = { ...line, sizeId: v };
-                          setLines(next);
-                        }}
-                      />
-                    </Field>
-                  </div>
-                  <div className="w-28">
-                    <Field label="Code no.">
-                      <TextInput
-                        aria-label={`Code ${i + 1}`}
-                        value={line.code}
-                        placeholder="e.g. 315"
-                        onChange={(e) => {
-                          const next = [...lines];
-                          next[i] = { ...line, code: e.target.value };
                           setLines(next);
                         }}
                       />
@@ -575,23 +814,12 @@ function PlanModal({
                       type="button"
                       variant="ghost"
                       className="text-red-500"
+                      aria-label={`Remove size ${i + 1}`}
                       onClick={() => setLines(lines.filter((_, j) => j !== i))}
                     >
                       ✕
                     </Button>
                   )}
-                </div>
-                <div className="mt-2">
-                  <Field label="Photo of this product (shown everywhere this code appears)">
-                    <ImageInput
-                      path={line.imagePath}
-                      onChange={(p) => {
-                        const next = [...lines];
-                        next[i] = { ...line, imagePath: p };
-                        setLines(next);
-                      }}
-                    />
-                  </Field>
                 </div>
               </div>
             ))}

@@ -75,4 +75,14 @@ test('a saved photo shows in the list itself and opens full screen', async ({ pa
   await expect(page.getByRole('dialog')).toHaveCount(1); // the row's edit form did not open
   await viewer.getByRole('button', { name: 'Close photo' }).click();
   await expect(viewer).toBeHidden();
+
+  // a new cutting opens on the cloth photos, and the chosen roll's purchase photo is
+  // already filled in as the product photo
+  await page.goto('/cutting');
+  await page.getByRole('button', { name: '+ New cutting' }).click();
+  const cut = page.getByRole('dialog', { name: 'New cutting' });
+  const tile = cut.getByRole('button', { name: /^Maroon ·/ }).last();
+  await expect(tile.locator('img')).toBeVisible();
+  await tile.click();
+  await expect(cut.getByRole('img', { name: 'Reference' })).toBeVisible();
 });

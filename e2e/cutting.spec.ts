@@ -38,11 +38,14 @@ test('full cutting flow: purchase cloth, cut with a typed code, edit, delete', a
   await page.goto('/cutting');
   await page.getByRole('button', { name: '+ New cutting' }).click();
   const dialog = page.getByRole('dialog', { name: 'New cutting' });
-  const lotSelect = dialog.getByLabel('Cloth batch');
-  const lotLabel = await lotSelect.locator('option', { hasText: color }).first().textContent();
-  await lotSelect.selectOption({ label: lotLabel! });
+  // the form opens on photo tiles of the cloth in stock; the roll just bought is the
+  // newest of its colour (tiles are ordered by colour, then oldest first)
+  await dialog
+    .getByRole('button', { name: new RegExp(`^${color} ·`) })
+    .last()
+    .click();
   await dialog.getByLabel('Size').selectOption({ label: 'HR' });
-  await dialog.getByLabel('Code 1').fill(code);
+  await dialog.getByLabel('Code number').fill(code);
   await dialog.getByRole('textbox', { name: 'Dozens' }).fill('10'); // 120 pcs
   await dialog.getByLabel('Cloth per piece 1').fill('10'); // 10" per piece
   await dialog.getByLabel('Pieces across width 1').fill('3'); // 3 across the 44" width
@@ -71,6 +74,21 @@ test('full cutting flow: purchase cloth, cut with a typed code, edit, delete', a
   await page.goto('/stock/cut');
   const stockRow = page.getByRole('row', { name: new RegExp(`${code}`) }).first();
   await expect(stockRow.getByText('9dz', { exact: true })).toBeVisible();
+
+  // 4b. cutting the SAME roll again: its code is fixed — shown locked, nothing to type
+  await page.goto('/cutting');
+  await page.getByRole('button', { name: '+ New cutting' }).click();
+  const again = page.getByRole('dialog', { name: 'New cutting' });
+  const rollTile = again.getByRole('button', { name: new RegExp(`^${color} ·`) }).last();
+  await expect(rollTile).toHaveAccessibleName(new RegExp(`code ${code}`));
+  await rollTile.click();
+  await expect(again.getByLabel('Code number')).toHaveText(new RegExp(code));
+  await expect(again.getByRole('textbox', { name: 'Code number' })).toHaveCount(0);
+  // …and how it was cut is remembered: size, cloth per piece, pieces across
+  await expect(again.getByLabel('Size')).toHaveValue(/\d+/);
+  await expect(again.getByLabel('Cloth per piece 1')).toHaveValue('10');
+  await expect(again.getByLabel('Pieces across width 1')).toHaveValue('3');
+  await again.getByRole('button', { name: 'Close' }).click();
 
   // 5. an un-issued entry can be DELETED — the cloth returns to the roll
   await page.goto('/cutting');

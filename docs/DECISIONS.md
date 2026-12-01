@@ -266,3 +266,17 @@ One line per locked decision; expand only when the reasoning is non-obvious.
   at click time (Take photo vs From gallery) — touch devices only — and scales photos
   over 1.5 MB to 2000px JPEG in the browser before upload (the server still re-encodes
   to 1600px webp); any failure uploads the original.
+- **ADR-051** **One cloth roll = one code, fixed by its first cutting; cutting starts
+  from the cloth photos.** + New cutting opens on photo tiles of the RAW lots with cloth
+  left (purchase photo; used-up rolls are simply absent). The code is typed once per
+  cutting (all size lines share it — the API still takes `code` per line, and the server
+  rejects mixed codes with 400). A roll's code = the code of its earliest non-deleted
+  cutting (`clothCode`); a later cutting with another code → 409; an edit ignores its own
+  batch, so a roll's only cutting may still be re-coded; deleting all its cuttings frees
+  the roll. The next cutting of a roll is pre-filled from its LAST cutting (sizes, cloth
+  per piece, pieces across; `lastCutTemplate`) — editable, only pieces left blank. The
+  product photo defaults to the purchase photo (or, for a cut roll, its code's photo).
+  Supersedes the per-line code entry of ADR-030 (codes are still born at cutting).
+- **ADR-052** **Receiving goods needs no photo** (supersedes ADR-032). The code's photo —
+  the cloth photo from the purchase — identifies returned goods on the receive form and
+  in checking; `imagePath` on receipts is optional and old receipt photos are kept.
