@@ -16,7 +16,9 @@ Below the buttons, **⚠️ Needs attention** lists the 3 most important things 
 **📊 How the business is doing** — tap to open (it opens by itself for the owner).
 
 Text, buttons and boxes are a size bigger than usual, and every window has a large
-**✕ Close** button at the top right.
+**✕ Close** button at the top right. A window's main button (**Save**, **Issue**,
+**Pack**…) always stays in sight at the bottom, even when the window is taller than the
+screen.
 
 **The names on the screen** (the menu and the Home buttons use the same words):
 

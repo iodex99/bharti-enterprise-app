@@ -5,6 +5,10 @@ commit messages; this file is the human-curated history.
 
 ## Unreleased
 
+- 2026-12-01 — **The main button of every window stays in sight.** With bigger text some
+  windows are taller than a phone screen; their Save/Issue/Pack button is now pinned to the
+  bottom while the form scrolls under it, and a not-yet-ready main button is solid light
+  purple (not see-through). ADR-055.
 - 2026-12-01 — On phones the date and pay boxes in the checking, packing, cutting and
   payment windows sit one under the other (full width) instead of squeezed side by side —
   no wrapped labels, and the main button can't be covered by the date box. ADR-055.

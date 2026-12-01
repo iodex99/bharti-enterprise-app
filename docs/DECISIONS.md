@@ -295,8 +295,9 @@ One line per locked decision; expand only when the reasoning is non-obvious.
   Health → App Health). Root font 112.5% (18px; all Tailwind sizes are rem so everything
   grows together), no fixed-px tiny text, lightest text grey darkened to gray-500, inputs
   and labels a size up, buttons 48px on phones, a labelled "✕ Close" on every window,
-  phone cards in normal-case labels and `cardHide` to drop empty lines. Routes, API and
-  data unchanged.
+  phone cards in normal-case labels and `cardHide` to drop empty lines; a window's
+  full-width submit button is `position: sticky` at the bottom (`[data-modal]` rule in
+  index.css) and date/pay pairs stack below `sm`. Routes, API and data unchanged.
 - **ADR-054** **One window, fewest entries** (owner's standing rule, 2026-12-01). Screens are
   single pages, not tabs: Checking & Packing stacks To check → Checking → Packing (only
   non-empty sections; "All caught up" when idle) with the Packed register and full history

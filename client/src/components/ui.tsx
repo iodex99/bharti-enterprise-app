@@ -39,8 +39,11 @@ export function Button({
     <button
       className={clsx(
         // big enough for an older thumb on a phone (48px) and still roomy on a laptop
-        'inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-base font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[40px] sm:text-sm',
-        variant === 'primary' && 'bg-violet-600 text-white hover:bg-violet-700',
+        'inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-base font-semibold transition-colors disabled:cursor-not-allowed sm:min-h-[40px] sm:text-sm',
+        variant !== 'primary' && 'disabled:opacity-50',
+        // solid when disabled (not see-through): it can sit pinned over a form's content
+        variant === 'primary' &&
+          'bg-violet-600 text-white hover:bg-violet-700 disabled:bg-violet-300',
         variant === 'secondary' && 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50',
         variant === 'danger' && 'bg-red-600 text-white hover:bg-red-700',
         variant === 'ghost' && 'text-gray-600 hover:bg-gray-100',
@@ -544,6 +547,7 @@ export function Modal({
     >
       <div
         role="dialog"
+        data-modal
         aria-label={title}
         className={clsx(
           'max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-white p-5 shadow-2xl sm:rounded-2xl',
