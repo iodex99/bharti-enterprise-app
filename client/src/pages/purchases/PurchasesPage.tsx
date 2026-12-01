@@ -4,16 +4,7 @@ import { formatBusinessDate, formatInchC, formatLen, formatPaise, todayIST } fro
 import { api, ApiError } from '../../api/client';
 import { useAuth } from '../../lib/auth';
 import { DataTable } from '../../components/DataTable';
-import {
-  Badge,
-  Button,
-  ErrorText,
-  Field,
-  Modal,
-  PageHeader,
-  PhotoThumb,
-  TextInput,
-} from '../../components/ui';
+import { Badge, Button, ErrorText, Field, Modal, PageHeader, TextInput } from '../../components/ui';
 import { ImageInput, InchesInput, MoneyInput, YardsInput } from '../../components/inputs';
 import { MasterSelect } from '../../components/MasterSelect';
 
@@ -67,14 +58,10 @@ export default function PurchasesPage() {
 
       <DataTable
         columns={[
-          { key: 'docNo', header: 'Batch', className: 'font-mono text-xs font-medium' },
           {
-            key: 'imagePath',
-            header: 'Photo',
-            sortable: false,
-            value: () => '',
-            render: (r) =>
-              r.imagePath ? <PhotoThumb src={r.imagePath} title={`Purchase ${r.docNo}`} /> : '',
+            key: 'docNo',
+            header: 'Batch',
+            className: 'whitespace-nowrap font-mono text-xs font-medium',
           },
           {
             key: 'purchaseDate',
@@ -127,6 +114,7 @@ export default function PurchasesPage() {
           },
         ]}
         rows={data?.items}
+        photos={(r) => [{ src: r.imagePath, title: `Purchase ${r.docNo}` }]}
         loading={isLoading}
         emptyTitle="No purchases recorded yet"
         emptyHint={

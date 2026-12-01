@@ -11,7 +11,6 @@ import {
   Field,
   Modal,
   PageHeader,
-  PhotoThumb,
   Select,
   TextInput,
 } from '../../components/ui';
@@ -76,15 +75,10 @@ export default function DispatchesPage() {
             header: 'Item',
             value: (r) => `${r.modelCode} ${r.colorName} ${r.sizeCode}`,
             render: (r) => (
-              <span className="inline-flex items-center gap-2">
-                {r.modelImagePath && (
-                  <PhotoThumb src={r.modelImagePath} title={r.modelCode} size={32} />
-                )}
-                <span>
-                  <span className="font-medium">{r.modelCode}</span>{' '}
-                  <span className="text-gray-500">
-                    {r.colorName} · {r.sizeCode}
-                  </span>
+              <span>
+                <span className="font-medium">{r.modelCode}</span>{' '}
+                <span className="text-gray-500">
+                  {r.colorName} · {r.sizeCode}
                 </span>
               </span>
             ),
@@ -105,6 +99,9 @@ export default function DispatchesPage() {
           { key: 'notes', header: 'Notes', className: 'text-gray-500' },
         ]}
         rows={data?.items}
+        photos={(r) => [
+          { src: r.modelImagePath, title: `${r.modelCode}-${r.sizeCode} ${r.colorName}` },
+        ]}
         loading={isLoading}
         emptyTitle="No dispatches yet"
         quickFilters={[

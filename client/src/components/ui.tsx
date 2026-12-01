@@ -51,6 +51,64 @@ export function Button({
   );
 }
 
+/** One reference photo for a list row: the code's product photo, a bill, returned goods… */
+export type RowPhoto = { src: string | null | undefined; title: string };
+
+/**
+ * The reference photo(s) at the front of a list row, so people recognise goods by sight
+ * before reading a single code. Cards (phones) get one big photo with any others small
+ * underneath; table rows (laptops) get a strip of thumbnails. A row without a photo
+ * keeps an empty frame so the text column stays aligned down the list. Tap = full screen.
+ */
+export function RowPhotos({ photos, layout }: { photos: RowPhoto[]; layout: 'card' | 'table' }) {
+  const seen = new Set<string>();
+  const list: Array<{ src: string; title: string }> = [];
+  for (const p of photos) {
+    if (p.src && !seen.has(p.src)) {
+      seen.add(p.src);
+      list.push({ src: p.src, title: p.title });
+    }
+  }
+  const big = layout === 'card' ? 64 : 44;
+  if (list.length === 0) {
+    return (
+      <span
+        aria-hidden
+        className="inline-flex shrink-0 items-center justify-center rounded-lg border border-dashed border-gray-200 bg-gray-50 text-gray-300"
+        style={{ width: big, height: big }}
+        title="No photo"
+      >
+        📷
+      </span>
+    );
+  }
+  if (layout === 'table') {
+    return (
+      <div className="flex items-center gap-1">
+        {list.slice(0, 3).map((p) => (
+          <PhotoThumb key={p.src} src={p.src} title={p.title} size={big} />
+        ))}
+        {list.length > 3 && <span className="text-xs text-gray-500">+{list.length - 3}</span>}
+      </div>
+    );
+  }
+  const first = list[0]!;
+  const rest = list.slice(1);
+  return (
+    <div className="flex flex-col gap-1" style={{ width: big }}>
+      <PhotoThumb src={first.src} title={first.title} size={big} />
+      {rest.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1">
+          {rest.slice(0, 2).map((p) => (
+            <PhotoThumb key={p.src} src={p.src} title={p.title} size={30} />
+          ))}
+          {rest.length > 2 && <span className="text-xs text-gray-500">+{rest.length - 2}</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
  * A small list that is a TABLE on a laptop and CARDS on a phone. Operators work on
  * phones, where a wide table pushes the quantity and the action button off-screen —
@@ -63,6 +121,7 @@ export function MiniTable<T>({
   actions,
   actionHeader = 'Action',
   minWidth = 640,
+  photos,
 }: {
   rows: T[];
   keyOf: (row: T) => string | number;
@@ -70,6 +129,8 @@ export function MiniTable<T>({
   actions?: (row: T) => ReactNode;
   actionHeader?: string;
   minWidth?: number;
+  /** reference photo(s) shown at the front of every row */
+  photos?: (row: T) => RowPhoto[];
 }) {
   // role table/row/cell so a card is the same thing as its table row to a screen
   // reader — and to a test, which then describes ONE list rather than two
@@ -82,18 +143,25 @@ export function MiniTable<T>({
             role="row"
             className="rounded-xl border border-gray-200 bg-white p-3"
           >
-            <dl className="space-y-1.5">
-              {columns.map((c) => (
-                <div key={c.header} className="flex items-baseline justify-between gap-3">
-                  <dt className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
-                    {c.header}
-                  </dt>
-                  <dd role="cell" className={clsx('min-w-0 text-right text-sm', c.className)}>
-                    {c.render(row)}
-                  </dd>
+            <div className="flex gap-3">
+              {photos && (
+                <div role="cell" className="shrink-0">
+                  <RowPhotos photos={photos(row)} layout="card" />
                 </div>
-              ))}
-            </dl>
+              )}
+              <dl className="min-w-0 flex-1 space-y-1.5">
+                {columns.map((c) => (
+                  <div key={c.header} className="flex items-baseline justify-between gap-3">
+                    <dt className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+                      {c.header}
+                    </dt>
+                    <dd role="cell" className={clsx('min-w-0 text-right text-sm', c.className)}>
+                      {c.render(row)}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
             {actions && (
               <div
                 role="cell"
@@ -113,6 +181,7 @@ export function MiniTable<T>({
       <table className="w-full text-sm" style={{ minWidth }}>
         <thead>
           <tr className="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-400">
+            {photos && <th className="w-0 px-3 py-2">Photo</th>}
             {columns.map((c) => (
               <th key={c.header} className="px-3 py-2">
                 {c.header}
@@ -124,6 +193,11 @@ export function MiniTable<T>({
         <tbody>
           {rows.map((row) => (
             <tr key={keyOf(row)} className="border-b border-gray-100 last:border-0">
+              {photos && (
+                <td className="w-0 px-3 py-1.5">
+                  <RowPhotos photos={photos(row)} layout="table" />
+                </td>
+              )}
               {columns.map((c) => (
                 <td key={c.header} className={clsx('px-3 py-2', c.className)}>
                   {c.render(row)}

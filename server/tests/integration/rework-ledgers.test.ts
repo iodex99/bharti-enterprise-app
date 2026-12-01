@@ -53,17 +53,14 @@ async function issueLatestBatch(qty: number, staffId = 1, date = '2026-08-06') {
   const batch = (
     pending.body.items as Array<{ lotType: string; lotId: number; qtyPcs: number }>
   ).at(-1)!;
-  const res = await request(ctx.app)
-    .post('/api/checking')
-    .set('Cookie', operator)
-    .send({
-      issueDate: date,
-      staffId,
-      lotType: batch.lotType,
-      lotId: batch.lotId,
-      qtyPcs: qty,
-      notes: '',
-    });
+  const res = await request(ctx.app).post('/api/checking').set('Cookie', operator).send({
+    issueDate: date,
+    staffId,
+    lotType: batch.lotType,
+    lotId: batch.lotId,
+    qtyPcs: qty,
+    notes: '',
+  });
   expect(res.status).toBe(201);
   return res.body.id as number;
 }
@@ -205,17 +202,14 @@ describe('rejected → back to the contractor, missing → deducted', () => {
       note: '',
     });
     expect(ob.status).toBe(201);
-    const issue = await request(ctx.app)
-      .post('/api/checking')
-      .set('Cookie', operator)
-      .send({
-        issueDate: '2026-08-12',
-        staffId: 1,
-        lotType: 'opening',
-        lotId: ob.body.id,
-        qtyPcs: 10,
-        notes: '',
-      });
+    const issue = await request(ctx.app).post('/api/checking').set('Cookie', operator).send({
+      issueDate: '2026-08-12',
+      staffId: 1,
+      lotType: 'opening',
+      lotId: ob.body.id,
+      qtyPcs: 10,
+      notes: '',
+    });
     const res = await request(ctx.app)
       .post(`/api/checking/${issue.body.id}/results`)
       .set('Cookie', operator)
@@ -432,29 +426,23 @@ describe('edits everywhere — through the ledger only', () => {
       qty: 24,
       note: '',
     });
-    const issue = await request(ctx.app)
-      .post('/api/checking')
-      .set('Cookie', operator)
-      .send({
-        issueDate: '2026-08-21',
-        staffId: 1,
-        lotType: 'opening',
-        lotId: ob.body.id,
-        qtyPcs: 24,
-        notes: '',
-      });
+    const issue = await request(ctx.app).post('/api/checking').set('Cookie', operator).send({
+      issueDate: '2026-08-21',
+      staffId: 1,
+      lotType: 'opening',
+      lotId: ob.body.id,
+      qtyPcs: 24,
+      notes: '',
+    });
     const id = issue.body.id as number;
 
-    const moved = await request(ctx.app)
-      .put(`/api/checking/${id}`)
-      .set('Cookie', operator)
-      .send({
-        issueDate: '2026-08-21',
-        staffId: 2,
-        qtyPcs: 18,
-        ratePaisePerDozen: 400,
-        notes: 'split',
-      });
+    const moved = await request(ctx.app).put(`/api/checking/${id}`).set('Cookie', operator).send({
+      issueDate: '2026-08-21',
+      staffId: 2,
+      qtyPcs: 18,
+      ratePaisePerDozen: 400,
+      notes: 'split',
+    });
     expect(moved.status).toBe(200);
     const held = ctx.db
       .prepare(
@@ -517,17 +505,14 @@ describe('edits everywhere — through the ledger only', () => {
     const packId = (
       ctx.db.prepare('SELECT id FROM pack_issues ORDER BY id DESC LIMIT 1').get() as { id: number }
     ).id;
-    const edit = await request(ctx.app)
-      .put(`/api/packing/${packId}`)
-      .set('Cookie', operator)
-      .send({
-        issueDate: '2026-08-23',
-        staffId: 1,
-        qtyPcs: 12,
-        label: '',
-        ratePaisePerDozen: 200,
-        notes: '',
-      });
+    const edit = await request(ctx.app).put(`/api/packing/${packId}`).set('Cookie', operator).send({
+      issueDate: '2026-08-23',
+      staffId: 1,
+      qtyPcs: 12,
+      label: '',
+      ratePaisePerDozen: 200,
+      notes: '',
+    });
     expect(edit.status).toBe(200);
     const res = await request(ctx.app)
       .post(`/api/packing/${packId}/results`)
@@ -719,5 +704,58 @@ describe('edits everywhere — through the ledger only', () => {
       (c) => !c.ok,
     );
     expect(failed).toEqual([]);
+  });
+});
+
+describe('reference photos reach every list', () => {
+  it('raw stock, ledgers, discrepancies and opening balances carry the photo', async () => {
+    const codePhoto = '/uploads/2026-08/m1.webp';
+    const billPhoto = '/uploads/2026-08/bill.webp';
+    ctx.db.prepare('UPDATE models SET image_path = ? WHERE id = ?').run(codePhoto, modelM1);
+    ctx.db.prepare('UPDATE purchases SET image_path = ? WHERE id = ?').run(billPhoto, purchaseId);
+
+    // raw cloth: the purchase's bill/cloth photo
+    const raw = (await request(ctx.app).get('/api/stock/raw').set('Cookie', owner)).body
+      .lots as Array<{
+      lotType: string;
+      lotId: number;
+      imagePath: string | null;
+    }>;
+    expect(raw.find((l) => l.lotType === 'purchase' && l.lotId === purchaseId)?.imagePath).toBe(
+      billPhoto,
+    );
+
+    // contractor ledger: every work/deduction line and breakdown row shows the code photo;
+    // payments have none
+    const meena = (await request(ctx.app).get('/api/contractors/1/statement').set('Cookie', owner))
+      .body as {
+      breakdown: Array<{ imagePath: string | null }>;
+      entries: Array<{ kind: string; imagePath: string | null }>;
+    };
+    expect(meena.breakdown.length).toBeGreaterThan(0);
+    expect(meena.breakdown.every((b) => b.imagePath === codePhoto)).toBe(true);
+    for (const e of meena.entries) {
+      expect(e.imagePath).toBe(e.kind === 'payment' ? null : codePhoto);
+    }
+
+    // checker / packer ledger too
+    const pooja = (await request(ctx.app).get('/api/staff/1/statement').set('Cookie', owner))
+      .body as { breakdown: Array<{ imagePath: string | null }> };
+    expect(pooja.breakdown.length).toBeGreaterThan(0);
+    expect(pooja.breakdown.every((b) => b.imagePath === codePhoto)).toBe(true);
+
+    // discrepancies about M1 goods
+    const disc = (await request(ctx.app).get('/api/discrepancies').set('Cookie', owner)).body
+      .items as Array<{ item: string | null; imagePath: string | null }>;
+    const m1Disc = disc.filter((d) => d.item?.startsWith('M1 '));
+    expect(m1Disc.length).toBeGreaterThan(0);
+    expect(m1Disc.every((d) => d.imagePath === codePhoto)).toBe(true);
+
+    // opening balances of M1
+    const opening = (await request(ctx.app).get('/api/opening-balances').set('Cookie', admin)).body
+      .items as Array<{ modelCode: string; modelImagePath: string | null }>;
+    const m1Opening = opening.filter((o) => o.modelCode === 'M1');
+    expect(m1Opening.length).toBeGreaterThan(0);
+    expect(m1Opening.every((o) => o.modelImagePath === codePhoto)).toBe(true);
   });
 });

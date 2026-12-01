@@ -47,7 +47,14 @@ non-Latin names); payment edits admin-only; job rate edits after receipts re-pri
 quantity edits 409; receipt edits; check/pack issue edits move stock back and out, lock
 after results, and a void after an edit restores exactly the net taken; "pack now";
 dispatch edit/void; purchase edits after cutting (color/width/length rules); opening
-balance edits; every reconciliation check green at the end.
+balance edits; every reconciliation check green at the end. Reference photos reach the
+lists: raw lots (purchase photo), contractor + staff statement entries/breakdown (code
+photo, null for payments), discrepancies and opening balances.
+
+**Photos (`e2e/photo-camera.spec.ts`):** on a phone, Take photo opens the chooser with
+`capture=environment` and From gallery without it (mobile project only); a purchase
+saved with a photo shows it in the list, and tapping it opens the full-screen viewer,
+not the row's edit form (both projects).
 
 **Browser-runtime unit tests:** the hand-written shims are checked against the real Node
 modules — SHA-256 for every input shape and chunking pattern (a padding bug at 55-byte

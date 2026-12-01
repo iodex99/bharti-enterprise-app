@@ -123,18 +123,9 @@ export default function JobsPage() {
             header: 'Code / Color',
             value: (r) => `${r.modelCode} ${r.colorName}`,
             render: (r) => (
-              <span className="inline-flex items-center gap-2">
-                {r.modelImagePath && (
-                  <PhotoThumb
-                    src={r.modelImagePath}
-                    title={`${r.modelCode} ${r.colorName}`}
-                    size={32}
-                  />
-                )}
-                <span>
-                  <span className="font-medium">{r.modelCode}</span>{' '}
-                  <span className="text-gray-500">{r.colorName}</span>
-                </span>
+              <span>
+                <span className="font-medium">{r.modelCode}</span>{' '}
+                <span className="text-gray-500">{r.colorName}</span>
               </span>
             ),
           },
@@ -199,6 +190,7 @@ export default function JobsPage() {
           { key: 'status', header: 'Status', render: (r) => <JobStatusBadge status={r.status} /> },
         ]}
         rows={data?.items}
+        photos={(r) => [{ src: r.modelImagePath, title: `${r.modelCode} ${r.colorName}` }]}
         loading={isLoading}
         emptyTitle="No job cards yet"
         emptyHint={canWrite ? 'Issue cut pieces to a contractor with “+ New job card”.' : undefined}

@@ -5,6 +5,18 @@ commit messages; this file is the human-curated history.
 
 ## Unreleased
 
+- 2026-12-01 — **Take a photo with the camera, and reference photos in every list.**
+  On a phone every photo box now offers **Take photo** (opens the rear camera directly)
+  and **From gallery**; big camera shots are scaled down in the browser before upload
+  (quicker on mobile data, never over the 10 MB cap). `DataTable` and `MiniTable` take a
+  `photos` prop: a big thumbnail at the left of each phone card, a Photo column first on
+  laptops. Wired into Cutting (every size-code's photo, not just the first), Jobs, all four
+  Checking & Packing tabs (product + returned-goods photo; the packing tables had none),
+  Dispatches, Purchases, Inventory (raw cloth shows the purchase photo), Discrepancies,
+  Opening balances and the ledger's per-job/batch breakdown. Server: `imagePath` added to
+  raw lots, discrepancies, statement entries/breakdown; `modelImagePath` to opening
+  balances and job-line accounts (read-only query additions, no migration). ADR-050.
+
 - 2026-11-26 — **Rework back to the contractor, a ledger + PDF statement for everyone,
   Edit on every list, a Packed register, and a phone-first pass over the whole UI.**
   Rejected pieces now go straight back to the contractor who stitched them (the job card

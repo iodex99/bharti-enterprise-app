@@ -79,6 +79,12 @@ inputs 16px below `sm`; `DataTable` takes `quickFilters` (status chips with coun
 "Filters" button; multi-step pages use `Tabs` with the tab in `?tab=` so links land on
 the right step.
 
+Reference photos (ADR-050): a list shows goods' photos through the `photos(row)` prop of
+`DataTable`/`MiniTable` (rendered by `RowPhotos`: big at the left of a phone card, a
+first Photo column on laptops) — not as thumbnails inside an item column. Photo inputs go
+through `ImageInput` (components/inputs.tsx): Take photo / From gallery on touch devices,
+in-browser downscale of big shots before `POST /api/uploads`.
+
 Money (ADR-046/047): `jobAccounts.service` is the single source of a contractor's
 payable per job line; `statements.service` builds every person's ledger from it (and
 from check/pack results for staff) and `utils/statementPdf.ts` renders that same object

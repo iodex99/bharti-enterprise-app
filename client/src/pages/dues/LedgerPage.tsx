@@ -35,12 +35,14 @@ type Entry = {
   amountPaise: number;
   balancePaise: number;
   note: string;
+  imagePath: string | null;
 };
 
 type BreakdownRow = {
   ref: string;
   date: string;
   item: string;
+  imagePath: string | null;
   ratePaisePerDozen: number;
   workPcs: number;
   reworkPcs: number;
@@ -365,6 +367,7 @@ export default function LedgerPage() {
         ) : (
           <MiniTable
             rows={st.breakdown}
+            photos={(b) => [{ src: b.imagePath, title: b.item }]}
             keyOf={(b) => `${b.ref}|${b.item}|${b.ratePaisePerDozen}`}
             minWidth={isContractor ? 720 : 520}
             columns={[

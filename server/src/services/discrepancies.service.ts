@@ -16,6 +16,7 @@ export type DiscrepancyRow = {
   docNo: string | null;
   party: string; // contractor / checker / packer ('' for cutting)
   item: string | null; // "MODEL Color SIZE"
+  imagePath: string | null; // the code's product photo
   qtyPcs: number; // signed: negative = fewer/lost, positive = extra
   reason: string;
   note: string;
@@ -46,7 +47,13 @@ export function listDiscrepancies(db: Db, officeId: number): DiscrepancyRow[] {
                 WHEN 'job_card_line' THEN m_jc.code || ' ' || c_jc.name || ' ' || s_jl.code
                 WHEN 'check_result'  THEN m_ci.code || ' ' || c_ci.name || ' ' || s_ci.code
                 WHEN 'pack_result'   THEN m_pi.code || ' ' || c_pi.name || ' ' || s_pi.code
-              END AS item
+              END AS item,
+              CASE d.ref_type
+                WHEN 'cutting_line'  THEN m_cb.image_path
+                WHEN 'job_card_line' THEN m_jc.image_path
+                WHEN 'check_result'  THEN m_ci.image_path
+                WHEN 'pack_result'   THEN m_pi.image_path
+              END AS imagePath
        FROM discrepancies d
        LEFT JOIN users ru ON ru.id = d.resolved_by
        LEFT JOIN cutting_lines cl   ON d.ref_type = 'cutting_line' AND cl.id = d.ref_id
@@ -99,8 +106,11 @@ export function resolveDiscrepancy(
   const tx = db.transaction((): ResolveResult => {
     // scoped to the caller's office — a row from another office is simply not there
     const row = db
-      .prepare('SELECT id, stage, reason, resolved_at FROM discrepancies WHERE id = ? AND office_id = ?')
-      .get(id, officeId) as { id: number; stage: string; reason: string; resolved_at: string | null } | undefined;
+      .prepare(
+        'SELECT id, stage, reason, resolved_at FROM discrepancies WHERE id = ? AND office_id = ?',
+      )
+      .get(id, officeId) as
+      { id: number; stage: string; reason: string; resolved_at: string | null } | undefined;
     if (!row) return { ok: false, code: 404, error: 'Discrepancy not found.' };
     if (row.resolved_at) return { ok: false, code: 409, error: 'Already resolved.' };
     db.prepare(

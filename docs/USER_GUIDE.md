@@ -189,8 +189,15 @@ was recorded, so nothing moves again.
 The app is built for phones first. The **bar at the bottom** takes you to Home, Jobs,
 Checking and Dues in one tap; everything else is under **Menu**. Every list turns into
 **one card per row** — tap a card to open it; its buttons sit underneath. Buttons and
-boxes are thumb-sized, and **photos show as small pictures — tap one to see it full
-screen**. On a tablet or laptop the same lists show as normal tables.
+boxes are thumb-sized, and **every list shows the goods' photo at the left of each
+card** — a cutting batch shows the photo of each of its size-codes; a returned batch
+shows the product and the photo taken when it came back. **Tap a photo to see it full
+screen.** On a tablet or laptop the same lists show as normal tables with a Photo column.
+
+**Adding a photo on a phone:** every photo box has two buttons — **📷 Take photo** opens
+the camera straight away; **🖼️ From gallery** picks one already on the phone. After a
+photo is in, use **Retake photo** or **Choose from gallery** to change it. Big camera
+photos are made smaller automatically, so they upload quickly even on mobile data.
 
 ## Finding things fast
 

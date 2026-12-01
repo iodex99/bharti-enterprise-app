@@ -33,12 +33,15 @@ export type StatementEntry = {
   amountPaise: number;
   balancePaise: number;
   note: string;
+  /** the code's product photo (null for payments) */
+  imagePath: string | null;
 };
 
 export type BreakdownRow = {
   ref: string;
   date: string;
   item: string;
+  imagePath: string | null;
   ratePaisePerDozen: number;
   workPcs: number;
   reworkPcs: number;
@@ -135,6 +138,7 @@ function priceEvents(events: RawEvent[], rateOf: (group: string) => number): Sta
       amountPaise: isPayment ? -(e.qtyPcs ?? 0) : (amounts.get(e) ?? 0),
       balancePaise: 0,
       note: e.note,
+      imagePath: e.imagePath,
     };
   });
 }
@@ -235,6 +239,7 @@ function paymentEvents(
     qtyPcs: p.amount,
     ratePaisePerDozen: null,
     note: p.notes,
+    imagePath: null,
     group: 'payment',
     order: 0,
     seq: p.id,
@@ -295,6 +300,7 @@ export function contractorStatement(
         qtyPcs: r.qty,
         ratePaisePerDozen: l.ratePaisePerDozen,
         note: r.notes,
+        imagePath: l.modelImagePath,
         group: String(r.lineId),
         order: 0,
         seq: r.id,
@@ -329,6 +335,7 @@ export function contractorStatement(
         qtyPcs: -a.qty,
         ratePaisePerDozen: l.ratePaisePerDozen,
         note: a.reason,
+        imagePath: l.modelImagePath,
         group: String(a.lineId),
         order: 1,
         seq: a.id,
@@ -371,6 +378,7 @@ export function contractorStatement(
             ref: e.ref,
             date: e.date,
             item: e.description,
+            imagePath: e.imagePath,
             ratePaisePerDozen: e.ratePaisePerDozen ?? 0,
             workPcs: 0,
             reworkPcs: 0,
@@ -414,7 +422,7 @@ export function staffStatement(
     .prepare(
       `SELECT r.id, r.result_date AS date, r.qty_passed + r.qty_rejected AS qty, r.notes,
               ci.id AS issueId, ci.doc_no AS docNo, ci.rate_paise_per_dozen AS rate,
-              m.code || '-' || s.code || ' ' || c.name AS item
+              m.code || '-' || s.code || ' ' || c.name AS item, m.image_path AS imagePath
        FROM check_results r
        JOIN check_issues ci ON ci.id = r.check_issue_id AND ci.voided_at IS NULL
        JOIN models m ON m.id = ci.model_id
@@ -431,6 +439,7 @@ export function staffStatement(
     docNo: string;
     rate: number;
     item: string;
+    imagePath: string | null;
   }>;
   for (const c of checks) {
     const group = `c${c.issueId}`;
@@ -444,6 +453,7 @@ export function staffStatement(
       qtyPcs: c.qty,
       ratePaisePerDozen: c.rate,
       note: c.notes,
+      imagePath: c.imagePath,
       group,
       order: 0,
       seq: c.id,
@@ -455,7 +465,7 @@ export function staffStatement(
     .prepare(
       `SELECT pr.id, pr.result_date AS date, pr.qty_packed AS qty, pr.notes,
               pi.id AS issueId, pi.doc_no AS docNo, pi.rate_paise_per_dozen AS rate,
-              m.code || '-' || s.code || ' ' || c.name AS item
+              m.code || '-' || s.code || ' ' || c.name AS item, m.image_path AS imagePath
        FROM pack_results pr
        JOIN pack_issues pi ON pi.id = pr.pack_issue_id AND pi.voided_at IS NULL
        JOIN models m ON m.id = pi.model_id
@@ -472,6 +482,7 @@ export function staffStatement(
     docNo: string;
     rate: number;
     item: string;
+    imagePath: string | null;
   }>;
   for (const p of packs) {
     const group = `p${p.issueId}`;
@@ -485,6 +496,7 @@ export function staffStatement(
       qtyPcs: p.qty,
       ratePaisePerDozen: p.rate,
       note: p.notes,
+      imagePath: p.imagePath,
       group,
       order: 0,
       seq: p.id,
@@ -520,6 +532,7 @@ export function staffStatement(
             ref: e.ref,
             date: e.date,
             item: `${e.kind === 'check' ? 'Checked' : 'Packed'} ${e.description}`,
+            imagePath: e.imagePath,
             ratePaisePerDozen: e.ratePaisePerDozen ?? 0,
             workPcs: 0,
             reworkPcs: 0,

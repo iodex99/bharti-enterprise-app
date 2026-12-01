@@ -118,7 +118,11 @@ export default function CuttingPage() {
 
       <DataTable
         columns={[
-          { key: 'docNo', header: 'Batch', className: 'font-mono text-xs font-medium' },
+          {
+            key: 'docNo',
+            header: 'Batch',
+            className: 'whitespace-nowrap font-mono text-xs font-medium',
+          },
           {
             key: 'cutDate',
             header: 'Date',
@@ -129,23 +133,14 @@ export default function CuttingPage() {
           {
             key: 'lines',
             header: 'Size-codes',
-            render: (r) => {
-              const photo = r.lines.find((l) => l.imagePath)?.imagePath;
-              return (
-                <span className="inline-flex items-center gap-2 text-sm">
-                  {photo && (
-                    <PhotoThumb
-                      src={photo}
-                      title={r.lines.map((l) => l.sizeCodeLabel).join(', ')}
-                      size={32}
-                    />
-                  )}
-                  <span>
-                    {r.lines.map((l) => l.sizeCodeLabel).join(', ')} · {r.colorName}
-                  </span>
-                </span>
-              );
-            },
+            render: (r) => (
+              <span className="text-sm">
+                <span className="font-medium">
+                  {r.lines.map((l) => l.sizeCodeLabel).join(', ')}
+                </span>{' '}
+                <span className="text-gray-500">· {r.colorName}</span>
+              </span>
+            ),
             value: (r) => r.lines.map((l) => l.sizeCodeLabel).join(', '),
           },
           {
@@ -177,6 +172,9 @@ export default function CuttingPage() {
           },
         ]}
         rows={data?.items}
+        photos={(r) =>
+          r.lines.map((l) => ({ src: l.imagePath, title: `${l.sizeCodeLabel} ${r.colorName}` }))
+        }
         loading={isLoading}
         emptyTitle="Nothing cut yet"
         emptyHint={canWrite ? 'Press “+ New cutting” to record the first batch.' : undefined}

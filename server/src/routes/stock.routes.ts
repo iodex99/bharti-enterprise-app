@@ -17,8 +17,16 @@ export function stockRoutes(): Router {
          FROM stock_ledger WHERE office_id = ? GROUP BY stage`,
       )
       .all(officeOf(req).id) as Array<{ stage: Stage; qty: number; combos: number }>;
-    const byStage = Object.fromEntries(rows.map((r) => [r.stage, { qty: r.qty, combos: r.combos }]));
-    res.json({ stages: STAGES.map((s) => ({ stage: s, qty: byStage[s]?.qty ?? 0, combos: byStage[s]?.combos ?? 0 })) });
+    const byStage = Object.fromEntries(
+      rows.map((r) => [r.stage, { qty: r.qty, combos: r.combos }]),
+    );
+    res.json({
+      stages: STAGES.map((s) => ({
+        stage: s,
+        qty: byStage[s]?.qty ?? 0,
+        combos: byStage[s]?.combos ?? 0,
+      })),
+    });
   });
 
   /** RAW stock with per-purchase lot detail — cloth carries NO code (view by color/vendor). */
@@ -42,7 +50,7 @@ export function stockRoutes(): Router {
         `SELECT l.lot_type AS lotType, l.lot_id AS lotId,
                 l.color_id AS colorId, c.name AS colorName,
                 p.doc_no AS purchaseDocNo, p.purchase_date AS purchaseDate,
-                p.width_inch_c AS purchaseWidthInchC,
+                p.width_inch_c AS purchaseWidthInchC, p.image_path AS imagePath,
                 v.id AS vendorId, v.name AS vendorName,
                 o.doc_no AS openingDocNo, o.width_inch_c AS openingWidthInchC,
                 SUM(l.qty) AS qtyInchC

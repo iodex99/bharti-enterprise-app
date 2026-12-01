@@ -83,7 +83,7 @@ the resize/re-encode runs on OffscreenCanvas instead of sharp.
 ### Discrepancies (review workflow)
 | Method | Path | Roles | Notes |
 |---|---|---|---|
-| GET | /api/discrepancies | A O W | all recorded differences with source doc, item, party; unresolved first |
+| GET | /api/discrepancies | A O W | all recorded differences with source doc, item, party, `imagePath` (the item's code photo); unresolved first |
 | POST | /api/discrepancies/:id/resolve | A | `{ note }` — acknowledgement only, never a stock movement; 409 if already resolved |
 
 ### Read models
@@ -94,7 +94,7 @@ the resize/re-encode runs on OffscreenCanvas instead of sharp.
 | GET /api/contractors/analytics | performance + dues |
 | GET /api/contractors/dues | pending dues per contractor (ADR-036) |
 | GET /api/staff/dues · /analytics · GET/POST /api/staff/payments · POST /payments/:id/void | checker/packer earnings, dues and dated partial payments (ADR-037) |
-| GET /api/contractors/:id/statement?from&to · /api/staff/:id/statement?from&to | the person's ledger (ADR-047): party, opening balance, totals (work, rework, missing, paid, closing), per-job/batch breakdown, entries with running balance; junk dates ignored |
+| GET /api/contractors/:id/statement?from&to · /api/staff/:id/statement?from&to | the person's ledger (ADR-047): party, opening balance, totals (work, rework, missing, paid, closing), per-job/batch breakdown, entries with running balance; junk dates ignored. Entries and breakdown rows carry `imagePath` (the code's photo; null for payments) |
 | GET /api/contractors/:id/statement/pdf?from&to · /api/staff/:id/statement/pdf | the same statement as `application/pdf`, `Statement-<Name>-<date>.pdf` |
 | GET /api/products | product codes for pickers (typed at cutting) |
 | GET /api/reports · /api/reports/:key?filters&format=xlsx | 17-report registry; xlsx export |

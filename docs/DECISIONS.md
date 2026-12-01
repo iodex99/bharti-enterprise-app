@@ -256,3 +256,13 @@ One line per locked decision; expand only when the reasoning is non-obvious.
   check · Checking · Packing · Packed); recording a check result packs the passed pieces
   by the checker in the same step by default ("pack now"); the Contractors page became a
   tab of Pending Dues (`/contractors` redirects).
+- **ADR-050** **Reference photos live in the list, and phones can shoot them directly.**
+  Lists recognise goods by sight: `DataTable`/`MiniTable` take `photos(row)` and render
+  them as one big thumbnail at the left of each phone card (others small beneath) or a
+  first Photo column on laptops; a row without a photo keeps an empty frame so the text
+  stays aligned. Inline thumbnails inside item columns are no longer used for lists.
+  The product photo is the code's `models.image_path`, so every stage shows the same
+  picture. `ImageInput` keeps ONE hidden file input and sets/clears `capture=environment`
+  at click time (Take photo vs From gallery) — touch devices only — and scales photos
+  over 1.5 MB to 2000px JPEG in the browser before upload (the server still re-encodes
+  to 1600px webp); any failure uploads the original.

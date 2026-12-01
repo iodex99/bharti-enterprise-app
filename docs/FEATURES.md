@@ -65,3 +65,5 @@ Status: ✅ done · 🚧 in progress · ⬜ planned
 | Packed-goods register; "pack now" with the check result | ✅ | v4 (ADR-049) |
 | Contractors under Pending Dues; Payments tab with admin edit/void | ✅ | v4 (ADR-049) |
 | Phone UI: bottom tab bar, status chips with counts, folded filters, in-app photo viewer | ✅ | v4 (ADR-049) |
+| Take photo with the camera or pick from gallery (phones); big photos shrunk before upload | ✅ | v4 (ADR-050) |
+| Reference photos in every list (all size-codes on cutting; packing, stock, ledgers…) | ✅ | v4 (ADR-050) |

@@ -21,6 +21,7 @@ type OpeningRow = {
   balanceDate: string;
   stage: string;
   modelCode: string;
+  modelImagePath: string | null;
   colorName: string;
   sizeCode: string | null;
   contractorName: string | null;
@@ -102,6 +103,7 @@ export default function OpeningBalancesPage() {
           { key: 'note', header: 'Note', className: 'text-gray-500' },
         ]}
         rows={data?.items}
+        photos={(r) => [{ src: r.modelImagePath, title: `${r.modelCode} ${r.colorName}` }]}
         loading={isLoading}
         emptyTitle="No opening balances entered"
         emptyHint="Use this once at go-live to load current stock from the paper registers."

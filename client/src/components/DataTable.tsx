@@ -1,6 +1,14 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import clsx from 'clsx';
-import { EmptyState, Select, Spinner, TextInput, useIsCompact } from './ui';
+import {
+  EmptyState,
+  RowPhotos,
+  Select,
+  Spinner,
+  TextInput,
+  useIsCompact,
+  type RowPhoto,
+} from './ui';
 
 export type Column<T> = {
   key: string;
@@ -61,6 +69,7 @@ export function DataTable<T extends { id: number | string }>({
   quickFilters,
   defaultQuick,
   onRowClick,
+  photos,
 }: {
   columns: Column<T>[];
   rows: T[] | undefined;
@@ -77,6 +86,12 @@ export function DataTable<T extends { id: number | string }>({
   defaultQuick?: string;
   /** tapping a row/card opens it (the action buttons still work on their own) */
   onRowClick?: (row: T) => void;
+  /**
+   * Reference photo(s) for the row — the code's product photo, a bill, returned goods.
+   * Shown big at the left of each phone card and as the first table column, so goods
+   * are recognised by sight. Tapping a photo opens it full screen (not the row).
+   */
+  photos?: (row: T) => RowPhoto[];
 }) {
   const [q, setQ] = useState('');
   const [facetValues, setFacetValues] = useState<Record<string, string>>({});
@@ -355,24 +370,31 @@ export function DataTable<T extends { id: number | string }>({
                 onRowClick && 'cursor-pointer active:bg-gray-50',
               )}
             >
-              <dl className="space-y-1.5">
-                {columns.map((c) => {
-                  const content = c.render ? c.render(row) : String(columnValue(c, row) ?? '');
-                  if (content === '' || content == null) return null;
-                  return (
-                    <div key={c.key} className="flex items-baseline justify-between gap-3">
-                      {c.header && (
-                        <dt className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
-                          {c.header}
-                        </dt>
-                      )}
-                      <dd role="cell" className={clsx('min-w-0 text-right text-sm', c.className)}>
-                        {content}
-                      </dd>
-                    </div>
-                  );
-                })}
-              </dl>
+              <div className="flex gap-3">
+                {photos && (
+                  <div role="cell" className="shrink-0">
+                    <RowPhotos photos={photos(row)} layout="card" />
+                  </div>
+                )}
+                <dl className="min-w-0 flex-1 space-y-1.5">
+                  {columns.map((c) => {
+                    const content = c.render ? c.render(row) : String(columnValue(c, row) ?? '');
+                    if (content === '' || content == null) return null;
+                    return (
+                      <div key={c.key} className="flex items-baseline justify-between gap-3">
+                        {c.header && (
+                          <dt className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+                            {c.header}
+                          </dt>
+                        )}
+                        <dd role="cell" className={clsx('min-w-0 text-right text-sm', c.className)}>
+                          {content}
+                        </dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+              </div>
               {actions && (
                 <div
                   role="cell"
@@ -397,6 +419,7 @@ export function DataTable<T extends { id: number | string }>({
           <table className="w-full min-w-[560px] text-sm">
             <thead className="sticky top-0 bg-white">
               <tr className="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-400">
+                {photos && <th className="w-0 py-3 pl-4 pr-1 font-semibold">Photo</th>}
                 {columns.map((c) => (
                   <th key={c.key} className={clsx('px-4 py-3 font-semibold', c.className)}>
                     {c.sortable === false ? (
@@ -433,6 +456,11 @@ export function DataTable<T extends { id: number | string }>({
                     onRowClick && 'cursor-pointer',
                   )}
                 >
+                  {photos && (
+                    <td className="w-0 py-1.5 pl-4 pr-1 align-middle">
+                      <RowPhotos photos={photos(row)} layout="table" />
+                    </td>
+                  )}
                   {columns.map((c) => (
                     <td key={c.key} className={clsx('px-4 py-2.5 align-middle', c.className)}>
                       {c.render ? c.render(row) : String(columnValue(c, row) ?? '')}
@@ -448,7 +476,7 @@ export function DataTable<T extends { id: number | string }>({
               {filtered.length === 0 && (
                 <tr>
                   <td
-                    colSpan={columns.length + (actions ? 1 : 0)}
+                    colSpan={columns.length + (actions ? 1 : 0) + (photos ? 1 : 0)}
                     className="p-6 text-center text-sm text-gray-400"
                   >
                     No matches for the current filters

@@ -203,8 +203,48 @@ export function MoneyInput({
   );
 }
 
+/** Photos above this size are scaled down in the browser before upload. */
+const SHRINK_ABOVE_BYTES = 1.5 * 1024 * 1024;
+/** Longest side after the in-browser shrink; the server re-sizes to 1600 anyway. */
+const SHRINK_MAX_DIM = 2000;
+
+/**
+ * Scale a big camera photo down before it goes over the network. A 12–50 MP phone shot is
+ * 4–15 MB — slow on mobile data and possibly over the server's 10 MB cap — while the server
+ * stores at most 1600px. Any failure (old browser, odd format) just uploads the original.
+ */
+async function shrinkPhoto(file: File): Promise<File> {
+  if (file.size <= SHRINK_ABOVE_BYTES || typeof createImageBitmap !== 'function') return file;
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const scale = Math.min(1, SHRINK_MAX_DIM / Math.max(bmp.width, bmp.height));
+    const w = Math.round(bmp.width * scale);
+    const h = Math.round(bmp.height * scale);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+    ctx.drawImage(bmp, 0, 0, w, h);
+    bmp.close();
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', 0.9),
+    );
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
+  } catch {
+    return file;
+  }
+}
+
+/** Touch devices (phones/tablets) get a separate "Camera" button; desktops just pick a file. */
+function hasTouchCamera(): boolean {
+  return typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
+}
+
 /**
  * Image upload: posts to /api/uploads, holds the returned path, shows a preview.
+ * On phones it offers both "Camera" (opens the camera directly) and "Gallery".
  */
 export function ImageInput({
   path,
@@ -218,11 +258,22 @@ export function ImageInput({
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [touch] = useState(hasTouchCamera);
 
-  const pick = async (file: File) => {
+  /** One hidden input; the `capture` attribute decides camera vs gallery at click time. */
+  const open = (camera: boolean) => {
+    const el = fileRef.current;
+    if (!el) return;
+    if (camera) el.setAttribute('capture', 'environment');
+    else el.removeAttribute('capture');
+    el.click();
+  };
+
+  const pick = async (original: File) => {
     setBusy(true);
     setError('');
     try {
+      const file = await shrinkPhoto(original);
       const form = new FormData();
       form.append('image', file);
       const res = await fetch('/api/uploads', { method: 'POST', body: form });
@@ -250,16 +301,42 @@ export function ImageInput({
           />
           {!disabled && (
             <div className="flex flex-col gap-1">
+              {busy ? (
+                <span className="text-sm text-gray-500">Uploading…</span>
+              ) : touch ? (
+                <>
+                  <button
+                    type="button"
+                    className="py-1 text-left text-sm font-medium text-violet-600 hover:underline"
+                    aria-label="Retake photo"
+                    onClick={() => open(true)}
+                  >
+                    📷 Retake photo
+                  </button>
+                  <button
+                    type="button"
+                    className="py-1 text-left text-sm font-medium text-violet-600 hover:underline"
+                    aria-label="Choose from gallery"
+                    onClick={() => open(false)}
+                  >
+                    🖼️ Choose from gallery
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="text-left text-sm font-medium text-violet-600 hover:underline"
+                  aria-label="Replace photo"
+                  onClick={() => open(false)}
+                >
+                  Replace photo
+                </button>
+              )}
               <button
                 type="button"
-                className="text-sm font-medium text-violet-600 hover:underline"
-                onClick={() => fileRef.current?.click()}
-              >
-                Replace photo
-              </button>
-              <button
-                type="button"
-                className="text-sm text-red-600 hover:underline"
+                disabled={busy}
+                className="py-1 text-left text-sm text-red-600 hover:underline disabled:opacity-50"
+                aria-label="Remove photo"
                 onClick={() => onChange(null)}
               >
                 Remove
@@ -268,16 +345,42 @@ export function ImageInput({
           )}
         </div>
       ) : (
-        !disabled && (
+        !disabled &&
+        (busy ? (
+          <div className="flex h-20 w-full items-center justify-center rounded-lg border border-dashed border-gray-300 text-sm text-gray-500">
+            Uploading…
+          </div>
+        ) : touch ? (
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              aria-label="Take photo"
+              onClick={() => open(true)}
+              className="flex h-20 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-violet-300 bg-violet-50/50 text-sm font-medium text-violet-700 active:bg-violet-100"
+            >
+              <span className="text-xl">📷</span>
+              Take photo
+            </button>
+            <button
+              type="button"
+              aria-label="Choose from gallery"
+              onClick={() => open(false)}
+              className="flex h-20 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-gray-300 text-sm font-medium text-gray-600 active:bg-gray-100"
+            >
+              <span className="text-xl">🖼️</span>
+              From gallery
+            </button>
+          </div>
+        ) : (
           <button
             type="button"
-            disabled={busy}
-            onClick={() => fileRef.current?.click()}
-            className="flex h-20 w-full items-center justify-center rounded-lg border border-dashed border-gray-300 text-sm text-gray-500 hover:border-violet-400 hover:text-violet-600 disabled:opacity-50"
+            aria-label="Add photo"
+            onClick={() => open(false)}
+            className="flex h-20 w-full items-center justify-center rounded-lg border border-dashed border-gray-300 text-sm text-gray-500 hover:border-violet-400 hover:text-violet-600"
           >
-            {busy ? 'Uploading…' : '📷 Add photo'}
+            📷 Add photo
           </button>
-        )
+        ))
       )}
       <input
         ref={fileRef}

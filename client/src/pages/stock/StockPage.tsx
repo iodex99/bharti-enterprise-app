@@ -4,7 +4,6 @@ import clsx from 'clsx';
 import { formatInchC, formatLen, formatPieces, label as stageLabel, STAGES } from '@shared';
 import { api } from '../../api/client';
 import { DataTable, type Column } from '../../components/DataTable';
-import { PhotoThumb } from '../../components/ui';
 
 type SummaryRow = { stage: string; qty: number; combos: number };
 type StockRow = {
@@ -31,6 +30,8 @@ type RawLot = {
   openingDocNo: string | null;
   widthInchC: number | null;
   qtyInchC: number;
+  /** the purchase's reference photo (bill / cloth) */
+  imagePath: string | null;
 };
 
 /** Inventory at every stage — the six layers + rejected (spec: Inventory Layers). */
@@ -119,6 +120,12 @@ function RawStock() {
         },
       ]}
       rows={rows}
+      photos={(r) => [
+        {
+          src: r.imagePath,
+          title: `Cloth ${r.purchaseDocNo ?? r.openingDocNo ?? ''} ${r.colorName}`,
+        },
+      ]}
       loading={isLoading}
       facets={[
         { key: 'color', label: 'Color', value: (r) => r.colorName },
@@ -146,12 +153,9 @@ function StageStock({ stage }: { stage: string }) {
       header: 'Code / Color',
       value: (r) => `${r.modelCode} ${r.colorName}`,
       render: (r) => (
-        <span className="inline-flex items-center gap-2">
-          {r.modelImagePath && <PhotoThumb src={r.modelImagePath} title={r.modelCode} size={32} />}
-          <span>
-            <span className="font-medium">{r.modelCode}</span>{' '}
-            <span className="text-gray-500">{r.colorName}</span>
-          </span>
+        <span>
+          <span className="font-medium">{r.modelCode}</span>{' '}
+          <span className="text-gray-500">{r.colorName}</span>
         </span>
       ),
     },
@@ -176,6 +180,7 @@ function StageStock({ stage }: { stage: string }) {
     <DataTable
       columns={columns}
       rows={rows}
+      photos={(r) => [{ src: r.modelImagePath, title: `${r.modelCode} ${r.colorName}` }]}
       loading={isLoading}
       facets={[
         { key: 'model', label: 'Code', value: (r) => r.modelCode },

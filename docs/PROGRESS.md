@@ -161,6 +161,11 @@ restart check and watching one real push land (go-live checklist items 3 and 14)
   under Pending Dues; phone bottom bar, 44px targets, status chips, folded filters,
   in-app photo viewer.
 
+**Photos round (2026-12-01, ADR-050):** Take photo (camera) / From gallery on phones with
+in-browser downscale; reference photos in every list via `photos(row)` on
+DataTable/MiniTable (all size-codes on cutting; packing tables, raw stock, discrepancies,
+opening balances, ledger breakdown gained photos). 738 server tests, e2e green.
+
 Next steps: client go-live items above; then walk the owner through the new ledger /
 statement PDF and the rework rule on their real data.
 

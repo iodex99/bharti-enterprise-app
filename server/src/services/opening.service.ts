@@ -242,7 +242,7 @@ export function listOpeningBalances(db: Db, officeId: number): Array<Record<stri
   return db
     .prepare(
       `SELECT o.id, o.doc_no AS docNo, o.balance_date AS balanceDate, o.stage,
-              o.model_id AS modelId, m.code AS modelCode,
+              o.model_id AS modelId, m.code AS modelCode, m.image_path AS modelImagePath,
               o.color_id AS colorId, c.name AS colorName,
               o.size_id AS sizeId, s.code AS sizeCode,
               o.contractor_id AS contractorId, ct.name AS contractorName,

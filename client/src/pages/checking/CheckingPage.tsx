@@ -216,16 +216,11 @@ export default function CheckingPage() {
             <MiniTable
               rows={pending.items}
               keyOf={(b) => `${b.lotType}-${b.lotId}`}
+              photos={(b) => [
+                { src: b.codeImagePath, title: `${b.sizeCodeLabel} ${b.colorName}` },
+                { src: b.imagePath, title: `Returned goods ${b.receiptDocNo ?? ''}` },
+              ]}
               columns={[
-                {
-                  header: 'Photo',
-                  render: (b) => (
-                    <PhotoThumb
-                      src={b.imagePath ?? b.codeImagePath}
-                      title={`Returned goods ${b.receiptDocNo ?? ''}`}
-                    />
-                  ),
-                },
                 {
                   header: 'From',
                   className: 'font-medium',
@@ -287,20 +282,11 @@ export default function CheckingPage() {
               value: (r) => r.contractorName ?? '',
               render: (r) =>
                 r.contractorName ? (
-                  <span className="inline-flex items-center gap-2">
-                    {r.receiptImagePath && (
-                      <PhotoThumb
-                        src={r.receiptImagePath}
-                        title={`Returned goods ${r.receiptDocNo ?? ''}`}
-                        size={32}
-                      />
+                  <span>
+                    {r.contractorName}{' '}
+                    {r.receiptDocNo && (
+                      <span className="font-mono text-xs text-gray-400">({r.receiptDocNo})</span>
                     )}
-                    <span>
-                      {r.contractorName}{' '}
-                      {r.receiptDocNo && (
-                        <span className="font-mono text-xs text-gray-400">({r.receiptDocNo})</span>
-                      )}
-                    </span>
                   </span>
                 ) : (
                   <span className="text-gray-300">—</span>
@@ -353,6 +339,10 @@ export default function CheckingPage() {
             },
           ]}
           rows={data?.items}
+          photos={(r) => [
+            { src: r.codeImagePath, title: `${r.sizeCodeLabel} ${r.colorName}` },
+            { src: r.receiptImagePath, title: `Returned goods ${r.receiptDocNo ?? ''}` },
+          ]}
           loading={isLoading}
           emptyTitle="Nothing issued to a checker yet"
           emptyHint={canWrite ? 'Give a batch from “To check” to a checker.' : undefined}
@@ -419,6 +409,9 @@ export default function CheckingPage() {
               <h2 className="mb-2 text-sm font-bold text-gray-900">✔️ Passed, ready to pack</h2>
               <MiniTable
                 rows={readyToPack}
+                photos={(r) => [
+                  { src: r.codeImagePath, title: `${r.sizeCodeLabel} ${r.colorName}` },
+                ]}
                 keyOf={(r) => r.id}
                 minWidth={560}
                 columns={[
@@ -459,6 +452,9 @@ export default function CheckingPage() {
               <h2 className="mb-2 text-sm font-bold text-gray-900">📦 Packing in progress</h2>
               <MiniTable
                 rows={packWork}
+                photos={(p) => [
+                  { src: p.codeImagePath, title: `${p.sizeCodeLabel} ${p.colorName}` },
+                ]}
                 keyOf={(p) => p.id}
                 minWidth={560}
                 columns={[
@@ -521,6 +517,9 @@ export default function CheckingPage() {
               </p>
               <MiniTable
                 rows={bundles}
+                photos={(b) => [
+                  { src: b.codeImagePath, title: `${b.sizeCodeLabel} ${b.colorName}` },
+                ]}
                 keyOf={(b) => b.id}
                 minWidth={560}
                 columns={[
@@ -585,14 +584,9 @@ export default function CheckingPage() {
               header: 'Size-code',
               value: (r) => `${r.sizeCodeLabel} ${r.colorName}`,
               render: (r) => (
-                <span className="inline-flex items-center gap-2">
-                  {r.codeImagePath && (
-                    <PhotoThumb src={r.codeImagePath} title={r.sizeCodeLabel} size={32} />
-                  )}
-                  <span>
-                    <span className="font-medium">{r.sizeCodeLabel}</span>{' '}
-                    <span className="text-gray-500">{r.colorName}</span>
-                  </span>
+                <span>
+                  <span className="font-medium">{r.sizeCodeLabel}</span>{' '}
+                  <span className="text-gray-500">{r.colorName}</span>
                 </span>
               ),
             },
@@ -635,6 +629,7 @@ export default function CheckingPage() {
             { key: 'docNo', header: 'Doc', className: 'font-mono text-xs text-gray-400' },
           ]}
           rows={packed?.items}
+          photos={(r) => [{ src: r.codeImagePath, title: `${r.sizeCodeLabel} ${r.colorName}` }]}
           loading={packedLoading}
           emptyTitle="Nothing packed yet"
           emptyHint="Packed pieces become finished goods and are listed here."

@@ -19,6 +19,8 @@ export type LineAccount = {
   issueDate: string;
   contractorId: number;
   modelCode: string;
+  /** the code's product photo (models.image_path) */
+  modelImagePath: string | null;
   colorName: string;
   sizeCode: string;
   ratePaisePerDozen: number;
@@ -56,7 +58,7 @@ export function lineAccounts(
   const rows = db
     .prepare(
       `SELECT l.id AS lineId, j.id AS jobCardId, j.doc_no AS jobDocNo, j.issue_date AS issueDate,
-              j.contractor_id AS contractorId, m.code AS modelCode, c.name AS colorName,
+              j.contractor_id AS contractorId, m.code AS modelCode, m.image_path AS modelImagePath, c.name AS colorName,
               s.code AS sizeCode, l.rate_paise_per_dozen AS ratePaisePerDozen,
               l.qty_issued_pcs AS issuedPcs,
               COALESCE((SELECT SUM(rl.qty_pcs) FROM job_receipt_lines rl

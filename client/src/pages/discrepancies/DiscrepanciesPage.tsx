@@ -13,6 +13,7 @@ type Discrepancy = {
   docNo: string | null;
   party: string;
   item: string | null;
+  imagePath: string | null;
   qtyPcs: number;
   reason: string;
   note: string;
@@ -78,7 +79,12 @@ export default function DiscrepanciesPage() {
                 <Badge tone="amber">+ {formatPieces(r.qtyPcs)}</Badge>
               ),
           },
-          { key: 'reason', header: 'Reason', value: (r) => enumLabel(r.reason), render: (r) => enumLabel(r.reason) },
+          {
+            key: 'reason',
+            header: 'Reason',
+            value: (r) => enumLabel(r.reason),
+            render: (r) => enumLabel(r.reason),
+          },
           { key: 'note', header: 'Note', className: 'max-w-[16rem] truncate text-gray-500' },
           {
             key: 'status',
@@ -86,7 +92,9 @@ export default function DiscrepanciesPage() {
             value: (r) => (r.resolvedAt ? 'resolved' : 'unresolved'),
             render: (r) =>
               r.resolvedAt ? (
-                <span title={`${r.resolutionNote} — ${r.resolvedByName ?? ''}, ${formatBusinessDate(istDateOf(r.resolvedAt))}`}>
+                <span
+                  title={`${r.resolutionNote} — ${r.resolvedByName ?? ''}, ${formatBusinessDate(istDateOf(r.resolvedAt))}`}
+                >
                   <Badge tone="green">resolved</Badge>
                 </span>
               ) : (
@@ -95,12 +103,17 @@ export default function DiscrepanciesPage() {
           },
         ]}
         rows={data?.items}
+        photos={(r) => [{ src: r.imagePath, title: r.item ?? 'Item' }]}
         loading={isLoading}
         emptyTitle="No discrepancies recorded"
         emptyHint="Cutting variances, excess or short receipts, and missing/rejected pieces all appear here automatically."
         facets={[
           { key: 'stage', label: 'Stage', value: (r) => r.stage },
-          { key: 'status', label: 'Status', value: (r) => (r.resolvedAt ? 'resolved' : 'unresolved') },
+          {
+            key: 'status',
+            label: 'Status',
+            value: (r) => (r.resolvedAt ? 'resolved' : 'unresolved'),
+          },
           { key: 'reason', label: 'Reason', value: (r) => enumLabel(r.reason) },
         ]}
         dateRange={{ label: 'Recorded date', value: (r) => istDateOf(r.createdAt) }}
@@ -108,7 +121,11 @@ export default function DiscrepanciesPage() {
           isAdmin
             ? (row) =>
                 row.resolvedAt ? null : (
-                  <Button variant="ghost" className="text-violet-700" onClick={() => setResolveFor(row)}>
+                  <Button
+                    variant="ghost"
+                    className="text-violet-700"
+                    onClick={() => setResolveFor(row)}
+                  >
                     Resolve
                   </Button>
                 )
@@ -158,15 +175,26 @@ function ResolveModal({
         className="space-y-4"
       >
         <div className="rounded-xl bg-gray-50 p-3 text-sm text-gray-600">
-          <span className="font-mono text-xs font-medium">{target.docNo ?? '—'}</span> · {target.stage} ·{' '}
-          {target.item ?? '—'} ·{' '}
+          <span className="font-mono text-xs font-medium">{target.docNo ?? '—'}</span> ·{' '}
+          {target.stage} · {target.item ?? '—'} ·{' '}
           <span className="font-semibold">
-            {target.qtyPcs < 0 ? `− ${formatPieces(-target.qtyPcs)}` : `+ ${formatPieces(target.qtyPcs)}`}
+            {target.qtyPcs < 0
+              ? `− ${formatPieces(-target.qtyPcs)}`
+              : `+ ${formatPieces(target.qtyPcs)}`}
           </span>{' '}
           ({enumLabel(target.reason)})
         </div>
-        <Field label="Resolution note" hint="What was decided or settled — e.g. recovered from contractor, written off, counting error confirmed">
-          <TextInput value={note} onChange={(e) => setNote(e.target.value)} required minLength={3} maxLength={500} />
+        <Field
+          label="Resolution note"
+          hint="What was decided or settled — e.g. recovered from contractor, written off, counting error confirmed"
+        >
+          <TextInput
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            required
+            minLength={3}
+            maxLength={500}
+          />
         </Field>
         <p className="text-xs text-gray-400">
           Resolving records your review — stock has already been adjusted and is not changed again.
