@@ -71,4 +71,6 @@ Status: ✅ done · 🚧 in progress · ⬜ planned
 | Each size of a cloth keeps its own code after its first cutting; cloth per pc/across remembered | ✅ | v4 (ADR-051) |
 | Cutting in one window (cloth photo strip + sizes) | ✅ | v4 (ADR-051) |
 | Updates install straight away; GitHub limit-proof checks | ✅ | v4 (ADR-053) |
+| One window instead of tabs: Checking & Packing, Pending Dues | ✅ | v4 (ADR-054) |
+| Checking result pre-fills Passed (all-good = one tap) | ✅ | v4 (ADR-054) |
 | Receiving goods without a photo (the code's photo is shown) | ✅ | v4 (ADR-052) |

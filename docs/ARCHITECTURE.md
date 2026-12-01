@@ -76,8 +76,10 @@ use `ThumbLink`/`PhotoThumb` so they keep a finger-sized hit area and open the i
 Phone-first conventions (ADR-049): a bottom tab bar below `lg`; buttons 44px tall and
 inputs 16px below `sm`; `DataTable` takes `quickFilters` (status chips with counts,
 `defaultQuick`) and `onRowClick`, and on phones folds facets/dates/sort behind one
-"Filters" button; multi-step pages use `Tabs` with the tab in `?tab=` so links land on
-the right step.
+"Filters" button. Pages are ONE window (ADR-054): what needs doing is stacked top to
+bottom, sections with nothing in them are hidden, and history/registers fold away in
+`<details>` sections that mount (and query) only when opened; an old `?tab=` link scrolls
+to / opens that section (`sec-<key>` ids). `Tabs` is no longer used by any page.
 
 Reference photos (ADR-050): a list shows goods' photos through the `photos(row)` prop of
 `DataTable`/`MiniTable` (rendered by `RowPhotos`: big at the left of a phone card, a

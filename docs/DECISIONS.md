@@ -282,6 +282,14 @@ One line per locked decision; expand only when the reasoning is non-obvious.
 - **ADR-052** **Receiving goods needs no photo** (supersedes ADR-032). The code's photo —
   the cloth photo from the purchase — identifies returned goods on the receive form and
   in checking; `imagePath` on receipts is optional and old receipt photos are kept.
+- **ADR-054** **One window, fewest entries** (owner's standing rule, 2026-12-01). Screens are
+  single pages, not tabs: Checking & Packing stacks To check → Checking → Packing (only
+  non-empty sections; "All caught up" when idle) with the Packed register and full history
+  folded at the bottom; Pending Dues shows the total and who is owed first, with contractor
+  scorecards, all staff and payments folded below; cutting is one window (ADR-051). Every
+  form pre-fills what it can: the checking result's Passed = everything not rejected (an
+  all-good result is one tap; typing switches it to manual for partial checks), cutting
+  remembers each roll's sizes, the checker issue fills quantity/date/pay.
 - **ADR-053** **Updates install as soon as they are found** (revises ADR-043's quiet
   wait). The office was never quiet for 3 minutes and stayed on v1.0.28. New setting
   `auto_update_wait_minutes` (default 0; the old `auto_update_idle_minutes` is retired so

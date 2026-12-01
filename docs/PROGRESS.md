@@ -161,6 +161,10 @@ restart check and watching one real push land (go-live checklist items 3 and 14)
   under Pending Dues; phone bottom bar, 44px targets, status chips, folded filters,
   in-app photo viewer.
 
+**v1.0.32 (2026-12-01, ADR-054):** one window instead of tabs (Checking & Packing,
+Pending Dues); checking result pre-fills Passed. Standing owner rule: as simple as
+possible, fewest entries, one window.
+
 **v1.0.31 (2026-12-01, ADR-051 revised, ADR-053):** updates install straight away with
 GitHub-limit-proof checks; each size of a roll has its own fixed code; cutting is one
 window. The client PC was stuck on v1.0.28 — it needs ONE manual update (INSTALL_CLIENT

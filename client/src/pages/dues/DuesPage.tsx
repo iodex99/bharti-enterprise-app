@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatBusinessDate, formatPaise, formatPieces, label as enumLabel } from '@shared';
 import { api } from '../../api/client';
 import { useAuth } from '../../lib/auth';
 import { DataTable } from '../../components/DataTable';
-import { Badge, Button, PageHeader, PhotoThumb, Tabs } from '../../components/ui';
+import { Badge, Button, PageHeader, PhotoThumb } from '../../components/ui';
 import { VoidModal } from '../purchases/PurchasesPage';
 import { ContractorPerformance } from '../contractors/ContractorsPage';
 import { PaymentModal, type ExistingPayment, type Payee } from './PaymentModal';
@@ -63,13 +63,24 @@ export default function DuesPage() {
   const isAdmin = user?.role === 'admin';
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
-  const tab = (
-    ['pending', 'contractors', 'staff', 'payments'].includes(params.get('tab') ?? '')
-      ? params.get('tab')
-      : 'pending'
-  ) as Tab;
-  const setTab = (t: Tab) => setParams({ tab: t }, { replace: true });
+  // One window (owner's request): who is owed money first; the rest folds away below.
+  // Links that still say ?tab=… open that section and scroll to it.
+  const [params] = useSearchParams();
+  const jumpTo = params.get('tab') as Tab | null;
+  const [openSection, setOpenSection] = useState<Record<string, boolean>>(
+    jumpTo && jumpTo !== 'pending' ? { [jumpTo]: true } : {},
+  );
+  const isOpen = (key: Tab) => !!openSection[key];
+  const toggle = (key: Tab, open: boolean) =>
+    setOpenSection((current) => (current[key] === open ? current : { ...current, [key]: open }));
+  useEffect(() => {
+    if (!jumpTo || jumpTo === 'pending') return;
+    const t = setTimeout(
+      () => document.getElementById(`sec-${jumpTo}`)?.scrollIntoView({ behavior: 'smooth' }),
+      300,
+    );
+    return () => clearTimeout(t);
+  }, [jumpTo]);
   const [payFor, setPayFor] = useState<Payee | null>(null);
   const [editPayment, setEditPayment] = useState<{ payee: Payee; payment: ExistingPayment } | null>(
     null,
@@ -88,12 +99,12 @@ export default function DuesPage() {
   const { data: cPayments } = useQuery({
     queryKey: ['contractors', 'payments'],
     queryFn: () => api.get<{ items: PaymentRow[] }>('/api/contractors/payments'),
-    enabled: tab === 'payments',
+    enabled: isOpen('payments'),
   });
   const { data: sPayments } = useQuery({
     queryKey: ['staff', 'payments'],
     queryFn: () => api.get<{ items: PaymentRow[] }>('/api/staff/payments'),
-    enabled: tab === 'payments',
+    enabled: isOpen('payments'),
   });
 
   const invalidate = () => {
@@ -152,133 +163,122 @@ export default function DuesPage() {
         }
       />
 
-      <Tabs
-        value={tab}
-        onChange={setTab}
-        items={[
-          {
-            key: 'pending',
-            label: '💰 Pending',
-            count: (contractorRows?.length ?? 0) + (staffDueRows?.length ?? 0),
-            tone: 'amber',
-          },
-          { key: 'contractors', label: '🧵 Contractors' },
-          { key: 'staff', label: '✅ Checkers & Packers' },
-          { key: 'payments', label: '🧾 Payments' },
-        ]}
-      />
-
-      {tab === 'pending' && (
-        <>
-          <section className="mb-6">
-            <h2 className="mb-2 text-sm font-bold text-gray-900">🧵 Contractors (stitching)</h2>
-            <DataTable
-              columns={[
-                {
-                  key: 'name',
-                  header: 'Contractor',
-                  className: 'font-medium',
-                },
-                {
-                  key: 'duesPaise',
-                  header: 'Pending dues',
-                  className: 'font-bold',
-                  render: (r) => <span className="text-amber-800">{formatPaise(r.duesPaise)}</span>,
-                  value: (r) => r.duesPaise,
-                },
-                {
-                  key: 'jobWorkCostPaise',
-                  header: 'Job-work cost',
-                  render: (r) => formatPaise(r.jobWorkCostPaise),
-                  value: (r) => r.jobWorkCostPaise,
-                },
-                {
-                  key: 'paidPaise',
-                  header: 'Paid',
-                  render: (r) => formatPaise(r.paidPaise),
-                  value: (r) => r.paidPaise,
-                },
-                {
-                  key: 'lastPaymentDate',
-                  header: 'Last payment',
-                  render: (r) => (r.lastPaymentDate ? formatBusinessDate(r.lastPaymentDate) : '—'),
-                  value: (r) => r.lastPaymentDate ?? '',
-                },
-                {
-                  key: 'openJobs',
-                  header: 'Open jobs',
-                  render: (r) => (r.openJobs > 0 ? <Badge tone="amber">{r.openJobs}</Badge> : '—'),
-                  value: (r) => r.openJobs,
-                },
-                {
-                  key: 'imagePath',
-                  header: 'QR',
-                  sortable: false,
-                  value: () => '',
-                  render: (r) => qr(r.imagePath, r.name),
-                },
-              ]}
-              rows={contractorRows}
-              loading={isLoading}
-              emptyTitle="No contractor dues"
-              emptyHint="Every contractor is fully paid up."
-              onRowClick={(row) => ledger('contractor', row.contractorId)}
-              actions={(row) => (
-                <>
-                  <Button variant="ghost" onClick={() => ledger('contractor', row.contractorId)}>
-                    Ledger
+      <>
+        <section className="mb-6">
+          <h2 className="mb-2 text-sm font-bold text-gray-900">🧵 Contractors (stitching)</h2>
+          <DataTable
+            columns={[
+              {
+                key: 'name',
+                header: 'Contractor',
+                className: 'font-medium',
+              },
+              {
+                key: 'duesPaise',
+                header: 'Pending dues',
+                className: 'font-bold',
+                render: (r) => <span className="text-amber-800">{formatPaise(r.duesPaise)}</span>,
+                value: (r) => r.duesPaise,
+              },
+              {
+                key: 'jobWorkCostPaise',
+                header: 'Job-work cost',
+                render: (r) => formatPaise(r.jobWorkCostPaise),
+                value: (r) => r.jobWorkCostPaise,
+              },
+              {
+                key: 'paidPaise',
+                header: 'Paid',
+                render: (r) => formatPaise(r.paidPaise),
+                value: (r) => r.paidPaise,
+              },
+              {
+                key: 'lastPaymentDate',
+                header: 'Last payment',
+                render: (r) => (r.lastPaymentDate ? formatBusinessDate(r.lastPaymentDate) : '—'),
+                value: (r) => r.lastPaymentDate ?? '',
+              },
+              {
+                key: 'openJobs',
+                header: 'Open jobs',
+                render: (r) => (r.openJobs > 0 ? <Badge tone="amber">{r.openJobs}</Badge> : '—'),
+                value: (r) => r.openJobs,
+              },
+              {
+                key: 'imagePath',
+                header: 'QR',
+                sortable: false,
+                value: () => '',
+                render: (r) => qr(r.imagePath, r.name),
+              },
+            ]}
+            rows={contractorRows}
+            loading={isLoading}
+            emptyTitle="No contractor dues"
+            emptyHint="Every contractor is fully paid up."
+            onRowClick={(row) => ledger('contractor', row.contractorId)}
+            actions={(row) => (
+              <>
+                <Button variant="ghost" onClick={() => ledger('contractor', row.contractorId)}>
+                  Ledger
+                </Button>
+                {canPay && (
+                  <Button
+                    variant="ghost"
+                    className="text-emerald-700"
+                    onClick={() =>
+                      setPayFor({
+                        kind: 'contractor',
+                        id: row.contractorId,
+                        name: row.name,
+                        duesPaise: row.duesPaise,
+                        imagePath: row.imagePath,
+                      })
+                    }
+                  >
+                    Record payment
                   </Button>
-                  {canPay && (
-                    <Button
-                      variant="ghost"
-                      className="text-emerald-700"
-                      onClick={() =>
-                        setPayFor({
-                          kind: 'contractor',
-                          id: row.contractorId,
-                          name: row.name,
-                          duesPaise: row.duesPaise,
-                          imagePath: row.imagePath,
-                        })
-                      }
-                    >
-                      Record payment
-                    </Button>
-                  )}
-                </>
-              )}
-            />
-          </section>
+                )}
+              </>
+            )}
+          />
+        </section>
 
-          <section>
-            <h2 className="mb-2 text-sm font-bold text-gray-900">
-              ✅ Checkers &amp; packers (per-dozen pay)
-            </h2>
-            <StaffTable
-              rows={staffDueRows}
-              loading={staffLoading}
-              emptyTitle="No checker/packer dues"
-              emptyHint="Set each person's rate per dozen in Masters → Checkers & Packers; their pay accrues as they check and pack."
-              canPay={canPay}
-              onLedger={(id) => ledger('staff', id)}
-              onPay={(r) =>
-                setPayFor({
-                  kind: 'staff',
-                  id: r.id,
-                  name: r.name,
-                  duesPaise: r.duesPaise,
-                  imagePath: r.imagePath,
-                })
-              }
-              qr={qr}
-            />
-          </section>
-        </>
-      )}
+        <section>
+          <h2 className="mb-2 text-sm font-bold text-gray-900">
+            ✅ Checkers &amp; packers (per-dozen pay)
+          </h2>
+          <StaffTable
+            rows={staffDueRows}
+            loading={staffLoading}
+            emptyTitle="No checker/packer dues"
+            emptyHint="Set each person's rate per dozen in Masters → Checkers & Packers; their pay accrues as they check and pack."
+            canPay={canPay}
+            onLedger={(id) => ledger('staff', id)}
+            onPay={(r) =>
+              setPayFor({
+                kind: 'staff',
+                id: r.id,
+                name: r.name,
+                duesPaise: r.duesPaise,
+                imagePath: r.imagePath,
+              })
+            }
+            qr={qr}
+          />
+        </section>
+      </>
 
-      {tab === 'contractors' && <ContractorPerformance onOpen={(id) => ledger('contractor', id)} />}
+      <Fold
+        id="contractors"
+        title="🧵 Contractors — work done, quality, all of them"
+        open={isOpen('contractors')}
+        onToggle={toggle}
+      >
+        <ContractorPerformance onOpen={(id) => ledger('contractor', id)} />
+      </Fold>
 
-      {tab === 'staff' && (
+      <Fold id="staff" title="✅ All checkers & packers" open={isOpen('staff')} onToggle={toggle}>
         <StaffTable
           rows={staff?.items}
           loading={staffLoading}
@@ -297,9 +297,9 @@ export default function DuesPage() {
           }
           qr={qr}
         />
-      )}
+      </Fold>
 
-      {tab === 'payments' && (
+      <Fold id="payments" title="🧾 Payments made" open={isOpen('payments')} onToggle={toggle}>
         <DataTable
           columns={[
             {
@@ -392,7 +392,7 @@ export default function DuesPage() {
               : undefined
           }
         />
-      )}
+      </Fold>
 
       <PaymentModal
         key={payFor ? `${payFor.kind}-${payFor.id}` : 'none'}
@@ -416,6 +416,35 @@ export default function DuesPage() {
         onDone={invalidate}
       />
     </div>
+  );
+}
+
+/** A section folded away below the main list; its content mounts only while open. */
+function Fold({
+  id,
+  title,
+  open,
+  onToggle,
+  children,
+}: {
+  id: Tab;
+  title: string;
+  open: boolean;
+  onToggle: (id: Tab, open: boolean) => void;
+  children: ReactNode;
+}) {
+  return (
+    <details
+      id={`sec-${id}`}
+      className="mt-3 rounded-2xl border border-gray-200 bg-white"
+      open={open}
+      onToggle={(e) => onToggle(id, e.currentTarget.open)}
+    >
+      <summary className="flex min-h-[48px] cursor-pointer select-none items-center px-4 text-sm font-bold text-gray-900">
+        {title}
+      </summary>
+      {open && <div className="border-t border-gray-100 p-3">{children}</div>}
+    </details>
   );
 }
 

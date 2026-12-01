@@ -113,15 +113,19 @@ missing and the contractor cannot return them, only the **Admin** can close the 
 ("Close with discrepancy") — the shortage is written off and recorded against the
 contractor permanently.
 
-### 4. Checking & Packing (one page, four tabs)
-**Checking** (bottom bar) has four tabs, in the order the goods move:
+### 4. Checking & Packing (one window)
+**Checking** (bottom bar) is a single page that lists **only what needs doing**, top to
+bottom in the order the goods move. A part with nothing in it is not shown; when nothing
+is waiting at all, it says **All caught up**.
 
 1. **📥 To check** — every batch back from a contractor and not yet verified: who it came
-   from, the receipt number, the return photo (tap it to see it big), and how many pieces
-   are waiting. Press **Issue to checker**. Any staff member can check.
-2. **🔍 Checking** — batches with a checker. Press **Record result** and enter **passed**
-   (or tap **All … passed**) and any **rejected pieces** with a reason — stitching,
-   elastic, color, damage, **missing**, or other.
+   from, the receipt number, the product photo (tap it to see it big), and how many pieces
+   are waiting. Press **Issue to checker** — pick the checker; everything else is filled in.
+2. **🔍 Checking** — batches with a checker, and checked goods waiting to be packed. Press
+   **Record result**: **Passed is already filled in** with everything not rejected, so if
+   all is good just press **Record result** again. Add any **rejected pieces** with a
+   reason — stitching, elastic, color, damage, **missing**, or other — and Passed goes
+   down by itself.
    - **Rejected pieces go straight back to the contractor** who stitched them. Their job
      card reopens, and those pieces come **off the contractor's dues** until they bring
      them back fixed — then they are checked again and paid normally. The form tells you
@@ -130,11 +134,14 @@ contractor permanently.
    - **"packs the passed pieces now"** is ticked by default: the checker gets the passed
      pieces for packing in the same step. Untick it to choose a different packer or keep
      a bundle.
-3. **📦 Packing** — passed pieces ready to pack (**Pack**: the checker is already chosen;
-   or **Keep aside as a bundle** for later), packing in progress (**Record packing**, with
-   an **All … packed** shortcut), and bundles kept aside.
-4. **✅ Packed** — the register of finished goods: what was packed, when, by whom, and
-   from which contractor's batch.
+   Checked goods not packed straight away show **Pack** here (the checker is already
+   chosen; or **Keep aside as a bundle** for later).
+3. **📦 Packing** — packing in progress (**Record packing**, with an **All … packed**
+   shortcut) and bundles kept aside.
+
+Folded at the bottom (tap to open): **✅ Packed goods** — the register of finished goods:
+what was packed, when, by whom, and from which contractor's batch — and **🗂 All checking
+records**, the full history.
 
 ### 5. Dispatches (Admin)
 **Production → Dispatches.** Records finished goods leaving for sale so FG stock stays
@@ -142,10 +149,12 @@ true.
 
 ## Money: contractors, checkers/packers, and pending dues
 
-**Pending Dues** (bottom bar → Dues) has four tabs: **Pending** (who is owed what right
-now), **Contractors** (every contractor's scorecard — given, returned, rework, short /
-excess, discrepancy %, turnaround, cost and dues), **Checkers & Packers**, and
-**Payments** (every payment; the Admin can **Edit** or **Void** one).
+**Pending Dues** (bottom bar → Dues) is one page: the **total**, then **who is owed what
+right now** — contractors, then checkers & packers — each with **Record payment**. Folded
+at the bottom (tap to open): **Contractors** (every contractor's scorecard — given,
+returned, rework, short / excess, discrepancy %, turnaround, cost and dues), **All
+checkers & packers**, and **Payments made** (every payment; the Admin can **Edit** or
+**Void** one).
 
 **Tap any person to open their ledger.** It shows:
 - the **balance due** at the top, with **Record payment**, **Download PDF** and, on a

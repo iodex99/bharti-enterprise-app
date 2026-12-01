@@ -100,10 +100,12 @@ test('purchase → cutting → job work → checking → packing (+bundle) → f
 
   // 5. result: 4dz pass; 6pc rejected for stitching; 6pc "missing" — a reason in the
   // SAME rejected dropdown (there is no separate missing box any more)
-  await page.getByRole('tab', { name: /Checking/ }).click();
+  // one window: the batch is now in the Checking section of the same page
   const chkRow = page.getByRole('row', { name: /CHK-\d+/ }).first();
   await chkRow.getByRole('button', { name: 'Record result' }).click();
   const resultDialog = page.getByRole('dialog', { name: /Checking result/ });
+  // "Passed" opens filled in with the whole batch — the all-good result is one tap
+  await expect(resultDialog.getByRole('textbox', { name: 'Dozens' }).nth(0)).toHaveValue('5');
   await resultDialog.getByRole('textbox', { name: 'Dozens' }).nth(0).fill('4'); // Passed
   await resultDialog.getByRole('button', { name: /Add rejected pieces/ }).click();
   await resultDialog.getByLabel('Rejection reason 1').selectOption({ label: 'Stitching Issue' });
@@ -143,7 +145,6 @@ test('purchase → cutting → job work → checking → packing (+bundle) → f
   await bundleDialog.getByRole('button', { name: 'Keep bundle aside' }).click();
 
   // 7. record the 3dz packing from "Packing in progress"
-  await page.getByRole('tab', { name: /Packing/ }).click();
   const packWorkRow = page
     .getByRole('row', { name: /PCK-\d+/ })
     .filter({ hasText: new RegExp(code) })
@@ -163,7 +164,7 @@ test('purchase → cutting → job work → checking → packing (+bundle) → f
   await expect(bundleRow).toHaveCount(0); // fully packed — the bundle is gone
 
   // the Packed register shows what was packed, by whom
-  await page.getByRole('tab', { name: /Packed/ }).click();
+  await page.getByText(/Packed goods — what was packed/).click(); // folded at the bottom
   const packedRows = page.getByRole('row', { name: new RegExp(code) });
   await expect(packedRows.filter({ hasText: '3dz' }).first()).toBeVisible();
   await expect(packedRows.filter({ hasText: 'Pooja' }).first()).toBeVisible();

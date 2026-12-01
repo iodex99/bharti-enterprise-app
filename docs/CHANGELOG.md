@@ -5,6 +5,14 @@ commit messages; this file is the human-curated history.
 
 ## Unreleased
 
+- 2026-12-01 — **One window instead of tabs; fewer entries.** Checking & Packing is a
+  single page listing only what needs doing (To check → Checking → Packing; empty parts
+  hidden; "All caught up" when idle), with the Packed register and full history folded
+  at the bottom; checked-but-unpacked goods are packed from the Checking list (the
+  separate "ready to pack" list is gone). Pending Dues is one page: who is owed first,
+  contractor scorecards / all staff / payments folded below. The checking result's
+  Passed fills itself in as everything not rejected, so an all-good batch is one tap.
+  Old `?tab=` links scroll to / open their section. ADR-054.
 - 2026-12-01 — **Updates install straight away; each size of a cloth has its own code;
   cutting in one window.** Auto-update: no 3-minute quiet wait any more (new setting
   `auto_update_wait_minutes`, default 0 — the old `auto_update_idle_minutes` is retired so
