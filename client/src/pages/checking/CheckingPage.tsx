@@ -792,7 +792,7 @@ function IssueModal({
         <Field label="Quantity" hint="Defaults to the whole batch — reduce to split it">
           <DzPcInput pieces={qtyPcs} onChange={setQty} />
         </Field>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Date">
             <TextInput
               type="date"
@@ -1103,7 +1103,7 @@ function EditCheckModal({
         <Field label="Quantity">
           <DzPcInput pieces={qtyPcs} onChange={setQty} disabled={locked} />
         </Field>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Date">
             <TextInput
               type="date"
@@ -1223,7 +1223,7 @@ function PackModal({
             <TextInput value={bundleLabel} onChange={(e) => setBundleLabel(e.target.value)} />
           </Field>
         )}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Date">
             <TextInput
               type="date"
@@ -1334,7 +1334,7 @@ function EditPackModal({
         <Field label="Quantity">
           <DzPcInput pieces={qtyPcs} onChange={setQty} disabled={locked} />
         </Field>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Date">
             <TextInput
               type="date"

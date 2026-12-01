@@ -5,6 +5,9 @@ commit messages; this file is the human-curated history.
 
 ## Unreleased
 
+- 2026-12-01 — On phones the date and pay boxes in the checking, packing, cutting and
+  payment windows sit one under the other (full width) instead of squeezed side by side —
+  no wrapped labels, and the main button can't be covered by the date box. ADR-055.
 - 2026-12-01 — **Made for older users.** Home is now big buttons for each job of work
   (Cloth Bought, Cutting, Contractor Work, Checking & Packing, Goods Sent Out, Payments
   Due, Stock), each saying what is waiting; "Needs attention" shows the top 3; numbers
