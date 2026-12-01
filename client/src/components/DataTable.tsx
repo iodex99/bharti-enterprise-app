@@ -19,6 +19,11 @@ export type Column<T> = {
   value?: (row: T) => unknown;
   /** opt out of sorting for purely visual columns */
   sortable?: boolean;
+  /**
+   * Leave this line off the phone card (for this row, or always) — a card full of
+   * empty "—" lines is hard to read; the laptop table still shows the column.
+   */
+  cardHide?: boolean | ((row: T) => boolean);
 };
 
 export type Facet<T> = {
@@ -378,16 +383,18 @@ export function DataTable<T extends { id: number | string }>({
                 )}
                 <dl className="min-w-0 flex-1 space-y-1.5">
                   {columns.map((c) => {
+                    if (typeof c.cardHide === 'function' ? c.cardHide(row) : c.cardHide) {
+                      return null;
+                    }
                     const content = c.render ? c.render(row) : String(columnValue(c, row) ?? '');
                     if (content === '' || content == null) return null;
                     return (
                       <div key={c.key} className="flex items-baseline justify-between gap-3">
-                        {c.header && (
-                          <dt className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
-                            {c.header}
-                          </dt>
-                        )}
-                        <dd role="cell" className={clsx('min-w-0 text-right text-sm', c.className)}>
+                        {c.header && <dt className="shrink-0 text-sm text-gray-500">{c.header}</dt>}
+                        <dd
+                          role="cell"
+                          className={clsx('min-w-0 text-right text-base', c.className)}
+                        >
                           {content}
                         </dd>
                       </div>
@@ -436,7 +443,7 @@ export function DataTable<T extends { id: number | string }>({
                         title={`Sort by ${c.header}`}
                       >
                         {c.header}
-                        <span aria-hidden className="text-[10px]">
+                        <span aria-hidden className="text-xs">
                           {sortKey === c.key ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}
                         </span>
                       </button>

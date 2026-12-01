@@ -46,7 +46,7 @@ export default function DiscrepanciesPage() {
   return (
     <div className="p-4 sm:p-6">
       <div className="mb-4">
-        <h1 className="text-xl font-bold text-gray-900">Discrepancies</h1>
+        <h1 className="text-xl font-bold text-gray-900">Short / Extra Pieces</h1>
         <p className="text-sm text-gray-500">
           Every recorded difference between expected and actual — and how it was settled
         </p>

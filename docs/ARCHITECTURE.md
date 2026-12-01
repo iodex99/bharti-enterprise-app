@@ -79,7 +79,9 @@ inputs 16px below `sm`; `DataTable` takes `quickFilters` (status chips with coun
 "Filters" button. Pages are ONE window (ADR-054): what needs doing is stacked top to
 bottom, sections with nothing in them are hidden, and history/registers fold away in
 `<details>` sections that mount (and query) only when opened; an old `?tab=` link scrolls
-to / opens that section (`sec-<key>` ids). `Tabs` is no longer used by any page.
+to / opens that section (`sec-<key>` ids). `Tabs` is no longer used by any page. Sizing (ADR-055): the root font is 112.5%, so
+use rem-based Tailwind sizes only (no `text-[11px]`-style fixed pixels); `Column.cardHide`
+drops a line from phone cards (always, or per row) while the laptop table keeps it.
 
 Reference photos (ADR-050): a list shows goods' photos through the `photos(row)` prop of
 `DataTable`/`MiniTable` (rendered by `RowPhotos`: big at the left of a phone card, a

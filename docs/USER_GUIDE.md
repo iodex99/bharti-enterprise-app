@@ -4,6 +4,36 @@ Written for the people using the app daily. **The system runs on the office comp
 everyone opens it in a browser — on the office PC itself or from a phone using the office
 link. Operators enter the day's work; the owner watches everything from anywhere.
 
+## Home: big buttons, plain words
+
+The app is made for people who are not used to computers. After signing in, **Home shows
+one big button for each job of work**, in the order the goods move — tap the one you
+need. Each button says, in a few words, what is waiting (for example *"27dz to do"* on
+Checking & Packing, or *"6 late"* on Contractor Work).
+
+Below the buttons, **⚠️ Needs attention** lists the 3 most important things (tap
+**Show all** for the rest). The numbers and charts are folded at the bottom under
+**📊 How the business is doing** — tap to open (it opens by itself for the owner).
+
+Text, buttons and boxes are a size bigger than usual, and every window has a large
+**✕ Close** button at the top right.
+
+**The names on the screen** (the menu and the Home buttons use the same words):
+
+| On the screen | What it is |
+|---|---|
+| 🧾 **Cloth Bought** | Purchases — cloth coming in |
+| ✂️ **Cutting** | Cutting cloth into pieces; the code is given here |
+| 🧵 **Contractor Work** | Job work — giving pieces to contractors and taking them back |
+| 🔍 **Checking & Packing** | Checking returned goods, then packing |
+| 🚚 **Goods Sent Out** | Dispatches (Admin) |
+| 💰 **Payments Due** | Pending dues — who we have to pay |
+| 📦 **Stock** | Inventory at every stage |
+| ⚖️ **Short / Extra Pieces** | Discrepancies to review |
+| 🧭 **Find a Batch** | Traceability |
+| 🏬 **Cloth Sellers** | Vendors (in Names & lists) |
+| 🧮 **Opening Stock**, 📜 **Who Changed What**, 🩺 **App Health** | Admin: opening balances, audit log, system health |
+
 ## Signing in
 
 Enter the username and password given by the Admin. The first sign-in asks you to set a
@@ -49,15 +79,15 @@ Purchases → Cutting (code given here) → Job Work → Checking & Packing → 
 > goods coming IN** (cloth purchased, goods received back) — the same convention as the
 > old paper registers.
 
-### 1. Purchases (cloth in)
-**Production → Purchases → + New purchase.** Pick vendor and color; enter the **length in
+### 1. Cloth Bought (purchases)
+**Cloth Bought → + New purchase.** Pick vendor and color; enter the **length in
 yards**, the **cloth width in inches**, and the rate per yard; the total is calculated
 automatically. Attach a photo of the bill if you like. **No code number is given here** —
 cloth is just cloth until it is cut. It immediately appears in **Inventory → Raw
 Material** (by color and vendor, with its width).
 
 ### 2. Cutting — where the code number is given
-**Production → Cutting → + New cutting.** Everything happens in one window. At the top
+**Cutting → + New cutting.** Everything happens in one window. At the top
 are **photos of every roll of cloth in stock** — the photo taken at purchase, its colour
 and how much is left. **Tap the roll you are cutting**; the sizes appear right below. A
 roll that is used up no longer appears.
@@ -83,7 +113,7 @@ given to a contractor, the entry can be **edited** (the batch number stays the s
 **deleted** (the cloth goes back onto the roll). After that, only the Admin can void it.
 The cut pieces appear in **Inventory → Cut Cloth** under their size-code.
 
-### 3. Job Work (contractors)
+### 3. Contractor Work (job work)
 **Production → Job Work → + Issue goods.** Pick the contractor; add lines by **code,
 color and size** from cut stock. The **cost per dozen is set here** — the contractor's
 usual rate fills in automatically and can be changed per line. The system refuses to
@@ -143,7 +173,7 @@ Folded at the bottom (tap to open): **✅ Packed goods** — the register of fin
 what was packed, when, by whom, and from which contractor's batch — and **🗂 All checking
 records**, the full history.
 
-### 5. Dispatches (Admin)
+### 5. Goods Sent Out (Admin)
 **Production → Dispatches.** Records finished goods leaving for sale so FG stock stays
 true.
 
@@ -186,7 +216,7 @@ payment window shows that person's **QR code** (upload it once on their master p
 under "Payment QR code") so paying by UPI is scan-and-done. The same views exist as
 reports for Excel/print.
 
-## Discrepancies (review & close the loop)
+## Short / Extra Pieces (discrepancies)
 
 Whenever actual differs from expected anywhere — contractor excess or shortage,
 missing/rejected pieces at checking, packing shortfalls — the system records a
@@ -201,9 +231,11 @@ was recorded, so nothing moves again.
 
 ## On a phone
 
-The app is built for phones first. The **bar at the bottom** takes you to Home, Jobs,
-Checking and Dues in one tap; everything else is under **Menu**. Every list turns into
-**one card per row** — tap a card to open it; its buttons sit underneath. Buttons and
+The app is built for phones first. The **bar at the bottom** takes you to Home,
+Contractors, Checking and Payments in one tap; everything else is under **Menu**. Every
+list turns into **one card per row** — tap a card to open it; its buttons sit underneath.
+Empty lines are left off the card (a job with nothing received yet doesn't show a
+"Received —" line). Buttons and
 boxes are thumb-sized, and **every list shows the goods' photo at the left of each
 card** — a cutting batch shows the photo of each of its size-codes; a returned batch
 shows the product and the photo taken when it came back. **Tap a photo to see it full
@@ -224,9 +256,9 @@ sorting sit behind one **Filters** button. The size-code and its photo appear on
 cutting, job cards, checking, packing, stock, reports and traceability all speak the
 same language.
 
-## Inventory
+## Stock
 
-**Inventory** shows live stock at all seven stages **for the selected office**. Nothing
+**Stock** shows live stock at all seven stages **for the selected office**. Nothing
 here can be edited by hand — stock only moves when a transaction is recorded. That is
 what makes the numbers trustworthy.
 
@@ -240,7 +272,7 @@ Everything the owner asked for lives here: stock, the cutting register, contract
 performance and pending work, checker performance, rejection analysis, pending dues, all
 losses, inventory aging, monthly production trends.
 
-## Traceability
+## Find a Batch (traceability)
 
 **Traceability** answers "where did this batch come from?" Pick any finished-goods batch
 and see who packed it, who checked it, which contractor stitched it, which cutting batch

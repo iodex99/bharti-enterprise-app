@@ -1,6 +1,9 @@
 @import 'tailwindcss';
 
 @theme {
+  /* ADR-055: the users are older people — faint grey hints were hard to read, so the
+     lightest text grey is as dark as the next shade */
+  --color-gray-400: oklch(55.1% 0.027 264.364);
   --font-sans:
     'Inter var', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue',
     Arial, sans-serif;
@@ -8,6 +11,9 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  /* ADR-055: everything a size bigger (18px base) for older eyes; Tailwind sizes are
+     rem, so text, buttons and spacing all grow together */
+  font-size: 112.5%;
 }
 
 /* Print view (spec: reports support print): only the report content, full width */

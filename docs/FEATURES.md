@@ -72,5 +72,6 @@ Status: ✅ done · 🚧 in progress · ⬜ planned
 | Cutting in one window (cloth photo strip + sizes) | ✅ | v4 (ADR-051) |
 | Updates install straight away; GitHub limit-proof checks | ✅ | v4 (ADR-053) |
 | One window instead of tabs: Checking & Packing, Pending Dues | ✅ | v4 (ADR-054) |
+| Made for older users: big-button Home, plain names, bigger text & buttons | ✅ | v4 (ADR-055) |
 | Checking result pre-fills Passed (all-good = one tap) | ✅ | v4 (ADR-054) |
 | Receiving goods without a photo (the code's photo is shown) | ✅ | v4 (ADR-052) |

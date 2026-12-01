@@ -60,7 +60,7 @@ export default function TracePage() {
 
   return (
     <div className="p-4 sm:p-6">
-      <h1 className="text-xl font-bold text-gray-900">Traceability</h1>
+      <h1 className="text-xl font-bold text-gray-900">Find a Batch</h1>
       <p className="mb-4 text-sm text-gray-500">
         Follow any batch through the whole chain — finished goods back to the cloth vendor,
         or a cloth purchase forward to finished goods.

@@ -221,7 +221,7 @@ export default function LedgerPage() {
           </div>
         </div>
         <div className="text-right">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+          <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
             {due >= 0 ? 'Balance due' : 'Paid in advance'}
             {(st.period.from || st.period.to) && ' (end of period)'}
           </p>
@@ -520,7 +520,7 @@ function BackLink({ kind }: { kind: Kind }) {
       to={`/dues?tab=${kind === 'contractor' ? 'contractors' : 'staff'}`}
       className="mb-3 inline-flex min-h-[40px] items-center text-sm font-medium text-violet-700 hover:underline"
     >
-      ← Pending Dues
+      ← Payments Due
     </Link>
   );
 }

@@ -149,11 +149,11 @@ export default function DuesPage() {
   return (
     <div className="p-4 sm:p-6">
       <PageHeader
-        title="Pending Dues"
-        subtitle="Who is owed what — tap anyone to see how it was worked out and send their statement"
+        title="Payments Due"
+        subtitle="Who we have to pay — tap a name to see how it was worked out"
         action={
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-right">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">
+            <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">
               Total pending
             </p>
             <p className="text-lg font-bold text-amber-900">

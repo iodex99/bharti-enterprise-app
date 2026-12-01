@@ -47,7 +47,7 @@ export default function StockPage() {
 
   return (
     <div className="p-4 sm:p-6">
-      <h1 className="text-xl font-bold text-gray-900">Inventory</h1>
+      <h1 className="text-xl font-bold text-gray-900">Stock</h1>
       <p className="mb-4 text-sm text-gray-500">
         Live stock at every stage. Stock only moves through recorded transactions.
       </p>
@@ -68,7 +68,7 @@ export default function StockPage() {
                 )
               }
             >
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+              <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
                 {stageLabel(s)}
               </p>
               <p className="text-base font-bold text-gray-900">

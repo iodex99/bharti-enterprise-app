@@ -95,7 +95,7 @@ test('issue goods, partial receipts with photo, auto-complete, contractor analyt
   await page.getByRole('button', { name: 'Close window' }).click();
 
   // contractor analytics show the delivery (desktop run: 10dz; mobile runs after desktop: 20dz)
-  // — the old /contractors address now lands on Pending Dues → Contractors
+  // — the old /contractors address now lands on Payments Due → Contractors
   await page.goto('/contractors');
   await expect(page).toHaveURL(/\/dues\?tab=contractors/);
   const rafiqRow = page.getByRole('row', { name: /Rafiq Tailors/ });
@@ -109,7 +109,7 @@ test('issue goods, partial receipts with photo, auto-complete, contractor analyt
   await page.getByRole('button', { name: /Download PDF/ }).click();
   expect((await pdf).suggestedFilename()).toMatch(/^Statement-Rafiq-Tailors-.*\.pdf$/);
 
-  // the job-work cost lands on Pending Dues, and a PART payment is recorded right there
+  // the job-work cost lands on Payments Due, and a PART payment is recorded right there
   await page.goto('/dues');
   const dueRow = page.getByRole('row', { name: /Rafiq Tailors/ }).first();
   await expect(dueRow).toBeVisible();
@@ -127,13 +127,13 @@ test('issue goods, partial receipts with photo, auto-complete, contractor analyt
 test('owner sees jobs and contractor dues read-only', async ({ page }) => {
   await signIn(page, 'owner', 'Owner@123');
   await page.goto('/jobs');
-  await expect(page.getByRole('heading', { name: 'Job Work' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Contractor Work' })).toBeVisible();
   await expect(page.getByRole('button', { name: '+ Issue goods' })).toHaveCount(0);
   await page.goto('/contractors');
-  await expect(page.getByRole('heading', { name: 'Pending Dues' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Payments Due' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Record payment' })).toHaveCount(0);
 
   // the dedicated pending-dues view is visible to the owner
   await page.goto('/dues');
-  await expect(page.getByRole('heading', { name: 'Pending Dues' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Payments Due' })).toBeVisible();
 });

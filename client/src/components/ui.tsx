@@ -38,8 +38,8 @@ export function Button({
   return (
     <button
       className={clsx(
-        // 44px tall on a phone (a thumb, not a mouse); compact again from `sm` up
-        'inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0',
+        // big enough for an older thumb on a phone (48px) and still roomy on a laptop
+        'inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-base font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[40px] sm:text-sm',
         variant === 'primary' && 'bg-violet-600 text-white hover:bg-violet-700',
         variant === 'secondary' && 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50',
         variant === 'danger' && 'bg-red-600 text-white hover:bg-red-700',
@@ -152,7 +152,7 @@ export function MiniTable<T>({
               <dl className="min-w-0 flex-1 space-y-1.5">
                 {columns.map((c) => (
                   <div key={c.header} className="flex items-baseline justify-between gap-3">
-                    <dt className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+                    <dt className="shrink-0 text-xs font-semibold uppercase tracking-wide text-gray-400">
                       {c.header}
                     </dt>
                     <dd role="cell" className={clsx('min-w-0 text-right text-sm', c.className)}>
@@ -404,7 +404,7 @@ export function Tabs<K extends string>({
             {t.count != null && t.count > 0 && (
               <span
                 className={clsx(
-                  'rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none',
+                  'rounded-full px-1.5 py-0.5 text-xs font-bold leading-none',
                   active
                     ? 'bg-white/25 text-white'
                     : t.tone === 'amber'
@@ -458,11 +458,11 @@ export function Field({
   return (
     <div>
       <label className="block">
-        <span className="mb-1 block text-sm font-medium text-gray-700">{label}</span>
+        <span className="mb-1 block text-base font-semibold text-gray-800">{label}</span>
         {children}
       </label>
-      {hint && !error && <span className="mt-1 block text-xs text-gray-400">{hint}</span>}
-      {error && <span className="mt-1 block text-xs text-red-600">{error}</span>}
+      {hint && !error && <span className="mt-1 block text-sm text-gray-500">{hint}</span>}
+      {error && <span className="mt-1 block text-sm font-medium text-red-700">{error}</span>}
     </div>
   );
 }
@@ -472,7 +472,7 @@ export function TextInput({ className, ...props }: InputHTMLAttributes<HTMLInput
     <input
       className={clsx(
         // text-base below `sm`: iOS zooms the page into any field smaller than 16px
-        'w-full rounded-lg border border-gray-300 px-3 py-2.5 text-base focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-200 disabled:bg-gray-50 sm:py-2 sm:text-sm',
+        'w-full rounded-lg border border-gray-400 px-3 py-2.5 text-base focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-200 disabled:bg-gray-50 sm:py-2',
         className,
       )}
       {...props}
@@ -484,7 +484,7 @@ export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectE
   return (
     <select
       className={clsx(
-        'w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-base focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-200 sm:py-2 sm:text-sm',
+        'w-full rounded-lg border border-gray-400 bg-white px-3 py-2.5 text-base focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-200 sm:py-2',
         className,
       )}
       {...props}
@@ -550,12 +550,13 @@ export function Modal({
           wide ? 'sm:max-w-3xl' : 'sm:max-w-md',
         )}
       >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-gray-900">{title}</h2>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 className="text-xl font-bold text-gray-900">{title}</h2>
+          {/* a big labelled button: a bare ✕ is easy to miss for someone new to phones */}
           <button
             onClick={onClose}
             aria-label="Close"
-            className="rounded-full p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-full bg-gray-100 px-3 text-sm font-semibold text-gray-700 hover:bg-gray-200"
           >
             <svg
               width="18"
@@ -567,6 +568,7 @@ export function Modal({
             >
               <path d="M18 6 6 18M6 6l12 12" />
             </svg>
+            <span aria-hidden>Close</span>
           </button>
         </div>
         {children}
@@ -590,8 +592,8 @@ export function Spinner({ className }: { className?: string }) {
 export function EmptyState({ title, hint }: { title: string; hint?: string }) {
   return (
     <div className="rounded-xl border border-dashed border-gray-300 bg-gray-50 p-8 text-center">
-      <p className="text-sm font-medium text-gray-600">{title}</p>
-      {hint && <p className="mt-1 text-xs text-gray-400">{hint}</p>}
+      <p className="text-base font-medium text-gray-700">{title}</p>
+      {hint && <p className="mt-1 text-sm text-gray-500">{hint}</p>}
     </div>
   );
 }

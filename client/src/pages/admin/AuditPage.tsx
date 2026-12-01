@@ -38,7 +38,7 @@ export default function AuditPage() {
 
   return (
     <div className="p-4 sm:p-6">
-      <h1 className="text-xl font-bold text-gray-900">Audit log</h1>
+      <h1 className="text-xl font-bold text-gray-900">Who Changed What</h1>
       <p className="mb-4 text-sm text-gray-500">Every change, who made it, and when</p>
 
       {isLoading && <Spinner />}

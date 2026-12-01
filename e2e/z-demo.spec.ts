@@ -46,7 +46,7 @@ test('admin enters demo mode from the UI, sees demo data + banner, exits back to
   // demo credentials work; DEMO banner + demo data everywhere
   await signIn(page, 'admin', 'Admin@123');
   await expect(page.getByText(/DEMO MODE — sample data/)).toBeVisible();
-  await expect(page.getByText(/Contractor dues/i)).toBeVisible();
+  await expect(page.getByRole('link', { name: /Payments Due/ }).first()).toBeVisible();
   await page.goto('/contractors');
   // Farah exists ONLY in the demo dataset (the e2e real seed has no Farah)
   await expect(page.getByText('Farah Stitching Unit').first()).toBeVisible();
@@ -60,6 +60,6 @@ test('admin enters demo mode from the UI, sees demo data + banner, exits back to
   await signIn(page, 'admin', 'Admin@123');
   await expect(page.getByText(/DEMO MODE — sample data/)).toHaveCount(0);
   await page.goto('/contractors');
-  await expect(page.getByRole('heading', { name: 'Pending Dues' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Payments Due' })).toBeVisible();
   await expect(page.getByText('Farah Stitching Unit')).toHaveCount(0);
 });

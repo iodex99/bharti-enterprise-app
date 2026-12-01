@@ -161,6 +161,10 @@ restart check and watching one real push land (go-live checklist items 3 and 14)
   under Pending Dues; phone bottom bar, 44px targets, status chips, folded filters,
   in-app photo viewer.
 
+**v1.0.33 (2026-12-01, ADR-055):** made for older, non-technical users — big-button
+Home, plain names everywhere, everything a size bigger, labelled Close, cleaner phone
+cards.
+
 **v1.0.32 (2026-12-01, ADR-054):** one window instead of tabs (Checking & Packing,
 Pending Dues); checking result pre-fills Passed. Standing owner rule: as simple as
 possible, fewest entries, one window.

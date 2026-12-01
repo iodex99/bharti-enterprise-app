@@ -108,8 +108,8 @@ export default function JobsPage() {
   return (
     <div className="p-4 sm:p-6">
       <PageHeader
-        title="Job Work"
-        subtitle="Issue cut pieces to contractors — one card per code + color, cost set at issue"
+        title="Contractor Work"
+        subtitle="Give cut pieces to a contractor to stitch, and take them back when ready"
         action={canWrite && <Button onClick={() => setCreateOpen(true)}>+ Issue goods</Button>}
       />
 
@@ -149,6 +149,7 @@ export default function JobsPage() {
           {
             key: 'receivedPcs',
             header: 'Received',
+            cardHide: (r) => r.receivedPcs === 0,
             // red = goods received back in (as the contractor claims)
             render: (r) =>
               r.receivedPcs === 0 ? (
@@ -179,6 +180,7 @@ export default function JobsPage() {
           {
             key: 'pendingCheckPcs',
             header: 'Awaiting check',
+            cardHide: (r) => r.pendingCheckPcs === 0,
             render: (r) =>
               r.pendingCheckPcs === 0 ? (
                 <span className="text-gray-300">—</span>

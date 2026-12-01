@@ -51,7 +51,7 @@ export default function OpeningBalancesPage() {
     <div className="p-4 sm:p-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-xl font-bold text-gray-900">Opening Balances</h1>
+          <h1 className="text-xl font-bold text-gray-900">Opening Stock</h1>
           <p className="text-sm text-gray-500">
             Bring existing register stock into the system at go-live (admin only)
           </p>

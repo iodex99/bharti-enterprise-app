@@ -57,8 +57,8 @@ export default function DispatchesPage() {
   return (
     <div className="p-4 sm:p-6">
       <PageHeader
-        title="Dispatches"
-        subtitle="Finished goods sent out for sale (admin only)"
+        title="Goods Sent Out"
+        subtitle="Finished goods sent out for sale"
         action={isAdmin && <Button onClick={() => setCreateOpen(true)}>+ New dispatch</Button>}
       />
 

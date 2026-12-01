@@ -82,7 +82,7 @@ const DEFS: Record<string, MasterDef> = {
     empty: { code: '', description: '', sortOrder: 0 },
   },
   vendors: {
-    title: 'Vendors',
+    title: 'Cloth Sellers',
     singular: 'vendor',
     schema: vendorSchema,
     columns: [
@@ -92,7 +92,7 @@ const DEFS: Record<string, MasterDef> = {
       { key: 'gstin', header: 'GSTIN', className: 'font-mono text-xs text-gray-500' },
     ],
     fields: [
-      { kind: 'text', name: 'name', label: 'Vendor name', required: true },
+      { kind: 'text', name: 'name', label: 'Seller name', required: true },
       { kind: 'text', name: 'contactPerson', label: 'Contact person' },
       { kind: 'text', name: 'mobile', label: 'Mobile number' },
       { kind: 'textarea', name: 'address', label: 'Address' },

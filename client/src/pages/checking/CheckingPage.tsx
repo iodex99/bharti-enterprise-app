@@ -317,7 +317,7 @@ export default function CheckingPage() {
     <div className="p-4 sm:p-6">
       <PageHeader
         title="Checking & Packing"
-        subtitle="Returned goods count only after checking — and the checker usually packs them too"
+        subtitle="Check the goods that came back from contractors, then pack them"
       />
 
       {allCaughtUp && (

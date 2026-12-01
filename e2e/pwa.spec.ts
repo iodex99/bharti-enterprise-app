@@ -48,12 +48,12 @@ test('PWA manifest and service worker install; /api is never served from cache',
   expect(uptime2).toBeGreaterThan(uptime1 as number);
 });
 
-test('admin System Health page shows green reconciliation and saves the delay threshold', async ({
+test('admin App Health page shows green reconciliation and saves the delay threshold', async ({
   page,
 }) => {
   await signIn(page, 'admin', 'Admin@123');
   await page.goto('/admin/system');
-  await expect(page.getByRole('heading', { name: 'System Health' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'App Health' })).toBeVisible();
   await expect(page.getByText('all good')).toBeVisible();
   await expect(page.getByText('No negative stock lots')).toBeVisible();
 

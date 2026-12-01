@@ -5,6 +5,15 @@ commit messages; this file is the human-curated history.
 
 ## Unreleased
 
+- 2026-12-01 — **Made for older users.** Home is now big buttons for each job of work
+  (Cloth Bought, Cutting, Contractor Work, Checking & Packing, Goods Sent Out, Payments
+  Due, Stock), each saying what is waiting; "Needs attention" shows the top 3; numbers
+  and charts fold away at the bottom. Plain names in the menu, Home and page titles
+  (Cloth Bought, Contractor Work, Goods Sent Out, Payments Due, Stock, Short / Extra
+  Pieces, Find a Batch, Cloth Sellers, Opening Stock, Who Changed What, App Health).
+  Everything a size bigger (18px text), darker grey hints, 48px buttons, a labelled
+  "✕ Close" on every window, bigger bottom bar (Home · Contractors · Checking ·
+  Payments · Menu), phone cards without empty lines or CAPITAL labels. ADR-055.
 - 2026-12-01 — **One window instead of tabs; fewer entries.** Checking & Packing is a
   single page listing only what needs doing (To check → Checking → Packing; empty parts
   hidden; "All caught up" when idle), with the Packed register and full history folded

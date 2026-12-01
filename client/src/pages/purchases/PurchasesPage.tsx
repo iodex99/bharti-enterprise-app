@@ -51,8 +51,8 @@ export default function PurchasesPage() {
   return (
     <div className="p-4 sm:p-6">
       <PageHeader
-        title="Raw Material Purchases"
-        subtitle="Cloth received from vendors — length in yards, width in inches"
+        title="Cloth Bought"
+        subtitle="Write down cloth when it comes in — length in yards, width in inches"
         action={canWrite && <Button onClick={() => setCreateOpen(true)}>+ New purchase</Button>}
       />
 

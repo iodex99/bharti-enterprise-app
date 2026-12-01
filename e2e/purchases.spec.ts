@@ -20,8 +20,11 @@ async function openNav(page: Page) {
 test('operator records a purchase (yards + width) and sees it in raw stock', async ({ page }) => {
   await signIn(page, 'operator', 'Operator@123');
   await openNav(page);
-  await page.getByRole('link', { name: 'Purchases' }).click();
-  await expect(page.getByRole('heading', { name: 'Raw Material Purchases' })).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Main menu' })
+    .getByRole('link', { name: 'Cloth Bought' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Cloth Bought' })).toBeVisible();
 
   await page.getByRole('button', { name: '+ New purchase' }).click();
   await page.getByRole('dialog').getByLabel('Vendor').selectOption({ label: 'Sharma Textiles' });
@@ -39,7 +42,10 @@ test('operator records a purchase (yards + width) and sees it in raw stock', asy
 
   // raw stock shows the lot with the vendor
   await openNav(page);
-  await page.getByRole('link', { name: 'Inventory' }).click();
+  await page
+    .getByRole('navigation', { name: 'Main menu' })
+    .getByRole('link', { name: 'Stock', exact: true })
+    .click();
   await expect(page.getByRole('cell', { name: 'Sharma Textiles' }).first()).toBeVisible();
 });
 
@@ -61,7 +67,7 @@ test('purchase validation: received date before purchase date is rejected', asyn
 test('owner sees purchases but has no entry or void controls', async ({ page }) => {
   await signIn(page, 'owner', 'Owner@123');
   await page.goto('/purchases');
-  await expect(page.getByRole('heading', { name: 'Raw Material Purchases' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Cloth Bought' })).toBeVisible();
   await expect(page.getByRole('button', { name: '+ New purchase' })).toHaveCount(0);
   // exact: the "Voided" status chip is a button too, and must stay
   await expect(page.getByRole('button', { name: 'Void', exact: true })).toHaveCount(0);

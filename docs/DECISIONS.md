@@ -282,6 +282,21 @@ One line per locked decision; expand only when the reasoning is non-obvious.
 - **ADR-052** **Receiving goods needs no photo** (supersedes ADR-032). The code's photo —
   the cloth photo from the purchase — identifies returned goods on the receive form and
   in checking; `imagePath` on receipts is optional and old receipt photos are kept.
+- **ADR-055** **Made for older, non-technical users** (owner, 2026-12-01: "the users are
+  old and don't have a great sense of technology"). Home is a grid of big task buttons in
+  the order goods move (Cloth Bought → Cutting → Contractor Work → Checking & Packing →
+  Goods Sent Out → Payments Due → Stock), each with a short plain status ("27dz to do",
+  "6 late"); alerts show the top 3 with "Show all"; KPI tiles and charts fold into "How
+  the business is doing" (open by default only for the owner). Plain names everywhere,
+  identical in the menu, Home and page titles (Purchases → Cloth Bought, Job Work →
+  Contractor Work, Dispatches → Goods Sent Out, Pending Dues → Payments Due, Inventory →
+  Stock, Discrepancies → Short / Extra Pieces, Traceability → Find a Batch, Vendors →
+  Cloth Sellers, Opening Balances → Opening Stock, Audit log → Who Changed What, System
+  Health → App Health). Root font 112.5% (18px; all Tailwind sizes are rem so everything
+  grows together), no fixed-px tiny text, lightest text grey darkened to gray-500, inputs
+  and labels a size up, buttons 48px on phones, a labelled "✕ Close" on every window,
+  phone cards in normal-case labels and `cardHide` to drop empty lines. Routes, API and
+  data unchanged.
 - **ADR-054** **One window, fewest entries** (owner's standing rule, 2026-12-01). Screens are
   single pages, not tabs: Checking & Packing stacks To check → Checking → Packing (only
   non-empty sections; "All caught up" when idle) with the Packed register and full history

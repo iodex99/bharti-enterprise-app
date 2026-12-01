@@ -16,49 +16,56 @@ type NavItem = {
 };
 type NavSection = { title: string; items: NavItem[] };
 
-/** Grows with each phase; only list routes that exist. */
+/**
+ * Plain everyday words (ADR-055): the people using this are not computer people, so the
+ * menu says what the work IS, in the order it happens. Same names and icons as the big
+ * buttons on Home, so there is one vocabulary to learn.
+ */
 const NAV: NavSection[] = [
   {
     title: '',
-    items: [
-      { to: '/', label: 'Home', icon: '🏠' },
-      { to: '/stock/raw', label: 'Inventory', icon: '📦' },
-      { to: '/reports', label: 'Reports', icon: '📊' },
-      { to: '/trace', label: 'Traceability', icon: '🧭' },
-    ],
+    items: [{ to: '/', label: 'Home', icon: '🏠' }],
   },
   {
-    title: 'Production',
+    title: 'Daily work',
     items: [
-      { to: '/purchases', label: 'Purchases', icon: '🧾' },
+      { to: '/purchases', label: 'Cloth Bought', icon: '🧾' },
       { to: '/cutting', label: 'Cutting', icon: '✂️' },
-      { to: '/jobs', label: 'Job Work', icon: '🧵' },
+      { to: '/jobs', label: 'Contractor Work', icon: '🧵' },
       { to: '/checking', label: 'Checking & Packing', icon: '🔍' },
-      { to: '/dispatches', label: 'Dispatches', icon: '🚚' },
-      // contractors' performance and everyone's ledgers live under Pending Dues
-      { to: '/dues', label: 'Pending Dues', icon: '💰' },
-      { to: '/discrepancies', label: 'Discrepancies', icon: '⚖️' },
+      { to: '/dispatches', label: 'Goods Sent Out', icon: '🚚' },
+      // contractors' performance and everyone's ledgers live under Payments Due
+      { to: '/dues', label: 'Payments Due', icon: '💰' },
     ],
   },
   {
-    title: 'Masters',
+    title: 'Look up',
+    items: [
+      { to: '/stock/raw', label: 'Stock', icon: '📦' },
+      { to: '/discrepancies', label: 'Short / Extra Pieces', icon: '⚖️' },
+      { to: '/reports', label: 'Reports', icon: '📊' },
+      { to: '/trace', label: 'Find a Batch', icon: '🧭' },
+    ],
+  },
+  {
+    title: 'Names & lists',
     items: [
       { to: '/masters/colors', label: 'Colors', icon: '🎨' },
       { to: '/masters/sizes', label: 'Sizes', icon: '📏' },
-      { to: '/masters/vendors', label: 'Vendors', icon: '🏬' },
+      { to: '/masters/vendors', label: 'Cloth Sellers', icon: '🏬' },
       { to: '/masters/contractors', label: 'Contractors', icon: '🧵' },
       { to: '/masters/staff', label: 'Checkers & Packers', icon: '🧍' },
     ],
   },
   {
-    title: 'Administration',
+    title: 'Admin',
     items: [
       { to: '/admin/offices', label: 'Offices', icon: '🏢', roles: ['admin'] },
-      { to: '/admin/opening-balances', label: 'Opening Balances', icon: '🧮', roles: ['admin'] },
+      { to: '/admin/opening-balances', label: 'Opening Stock', icon: '🧮', roles: ['admin'] },
       { to: '/admin/users', label: 'Users', icon: '👥', roles: ['admin'] },
-      { to: '/admin/audit', label: 'Audit Log', icon: '📜', roles: ['admin'] },
+      { to: '/admin/audit', label: 'Who Changed What', icon: '📜', roles: ['admin'] },
       { to: '/admin/backups', label: 'Backups', icon: '💾', roles: ['admin'] },
-      { to: '/admin/system', label: 'System Health', icon: '🩺', roles: ['admin'] },
+      { to: '/admin/system', label: 'App Health', icon: '🩺', roles: ['admin'] },
     ],
   },
 ];
@@ -126,11 +133,11 @@ export default function AppShell() {
   };
 
   const nav = (onNavigate?: () => void) => (
-    <nav className="space-y-5 p-4">
+    <nav aria-label="Main menu" className="space-y-5 p-4">
       {visibleSections.map((section) => (
         <div key={section.title}>
           {section.title && (
-            <p className="mb-1.5 px-2 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+            <p className="mb-1.5 px-2 text-xs font-semibold uppercase tracking-wider text-gray-500">
               {section.title}
             </p>
           )}
@@ -143,14 +150,16 @@ export default function AppShell() {
                   onClick={onNavigate}
                   className={({ isActive }) =>
                     clsx(
-                      'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium',
+                      'flex min-h-[44px] items-center gap-3 rounded-lg px-3 py-2 text-base font-medium',
                       isActive
                         ? 'bg-violet-100 text-violet-800'
                         : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900',
                     )
                   }
                 >
-                  <span aria-hidden>{item.icon}</span>
+                  <span aria-hidden className="text-xl">
+                    {item.icon}
+                  </span>
                   {item.label}
                 </NavLink>
               </li>
@@ -171,7 +180,7 @@ export default function AppShell() {
           🎭 DEMO MODE — sample data only. Real records are untouched.
           {user.role === 'admin' && (
             <button className="ml-2 underline" onClick={() => navigate('/admin/system')}>
-              Exit from System Health
+              Exit from App Health
             </button>
           )}
         </div>
@@ -203,7 +212,7 @@ export default function AppShell() {
           <p className="truncate text-sm font-bold leading-tight text-gray-900">
             Bharti Enterprises
           </p>
-          <p className="hidden text-[11px] leading-tight text-gray-400 sm:block">
+          <p className="hidden text-xs leading-tight text-gray-400 sm:block">
             Production &amp; Inventory
           </p>
         </div>
@@ -222,7 +231,7 @@ export default function AppShell() {
               </span>
               <span className="hidden max-w-[10rem] truncate sm:block">{user.displayName}</span>
             </button>
-            <div className="invisible absolute right-0 z-50 mt-1 w-44 rounded-xl border border-gray-200 bg-white py-1 opacity-0 shadow-lg transition-all group-focus-within:visible group-focus-within:opacity-100">
+            <div className="invisible absolute right-0 z-50 mt-1 w-52 rounded-xl border border-gray-200 bg-white py-1 opacity-0 shadow-lg transition-all group-focus-within:visible group-focus-within:opacity-100">
               <MenuLink onClick={() => navigate('/account/password')}>Change password</MenuLink>
               <MenuLink onClick={() => void doLogout()}>Sign out</MenuLink>
             </div>
@@ -267,7 +276,7 @@ export default function AppShell() {
         )}
 
         {/* pb: room for the phone tab bar so it never covers the last row */}
-        <main className="min-w-0 flex-1 pb-20 lg:pb-0">
+        <main className="min-w-0 flex-1 pb-24 lg:pb-0">
           <Outlet />
         </main>
       </div>
@@ -280,11 +289,11 @@ export default function AppShell() {
 const BOTTOM: Array<{ to: string; label: string; icon: string; match: (path: string) => boolean }> =
   [
     { to: '/', label: 'Home', icon: '🏠', match: (p) => p === '/' },
-    { to: '/jobs', label: 'Jobs', icon: '🧵', match: (p) => p.startsWith('/jobs') },
+    { to: '/jobs', label: 'Contractors', icon: '🧵', match: (p) => p.startsWith('/jobs') },
     { to: '/checking', label: 'Checking', icon: '🔍', match: (p) => p.startsWith('/checking') },
     {
       to: '/dues',
-      label: 'Dues',
+      label: 'Payments',
       icon: '💰',
       match: (p) => p.startsWith('/dues') || p.startsWith('/contractors'),
     },
@@ -309,11 +318,11 @@ function BottomBar({ onMenu }: { onMenu: () => void }) {
             to={item.to}
             aria-current={active ? 'page' : undefined}
             className={clsx(
-              'flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold',
-              active ? 'text-violet-700' : 'text-gray-500',
+              'flex min-h-[64px] flex-col items-center justify-center gap-1 text-xs font-bold',
+              active ? 'bg-violet-50 text-violet-700' : 'text-gray-600',
             )}
           >
-            <span aria-hidden className="text-lg leading-none">
+            <span aria-hidden className="text-2xl leading-none">
               {item.icon}
             </span>
             {item.label}
@@ -322,9 +331,9 @@ function BottomBar({ onMenu }: { onMenu: () => void }) {
       })}
       <button
         onClick={onMenu}
-        className="flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-gray-500"
+        className="flex min-h-[64px] flex-col items-center justify-center gap-1 text-xs font-bold text-gray-600"
       >
-        <span aria-hidden className="text-lg leading-none">
+        <span aria-hidden className="text-2xl leading-none">
           ☰
         </span>
         Menu
@@ -337,7 +346,7 @@ function MenuLink({ children, onClick }: { children: ReactNode; onClick: () => v
   return (
     <button
       onClick={onClick}
-      className="block w-full px-3.5 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
+      className="block min-h-[44px] w-full px-4 py-2.5 text-left text-base text-gray-700 hover:bg-gray-50"
     >
       {children}
     </button>

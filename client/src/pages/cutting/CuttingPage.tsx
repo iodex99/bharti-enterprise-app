@@ -118,7 +118,7 @@ export default function CuttingPage() {
     <div className="p-4 sm:p-6">
       <PageHeader
         title="Cutting"
-        subtitle="The code number is given here — each size line carries its code and photo"
+        subtitle="Tap New cutting, pick the cloth photo, and type how many pieces"
         action={canWrite && <Button onClick={() => setPlanOpen(true)}>+ New cutting</Button>}
       />
 
@@ -421,7 +421,7 @@ function ClothStrip({
                   <span className="text-3xl" aria-hidden>
                     🧵
                   </span>
-                  <span className="text-[11px]">No photo</span>
+                  <span className="text-xs">No photo</span>
                 </div>
               )}
               {selected && (
@@ -435,7 +435,7 @@ function ClothStrip({
               <p className="text-xs text-gray-600">
                 <span className="font-medium text-blue-700">{formatLen(l.qtyInchC)}</span> left
               </p>
-              <p className="truncate text-[11px] text-gray-500">
+              <p className="truncate text-xs text-gray-500">
                 {l.cutCodes ? `🔒 ${l.cutCodes}` : 'New — not cut yet'}
               </p>
             </div>
