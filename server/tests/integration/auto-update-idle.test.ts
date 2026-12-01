@@ -77,7 +77,8 @@ describe('the admin can steer automatic updates', () => {
     const res = await request(ctx.app).get('/api/system/settings').set('Cookie', admin);
     expect(res.status).toBe(200);
     expect(res.body.settings.auto_update).toBe('on');
-    expect(res.body.settings.auto_update_idle_minutes).toBe('3');
+    // installs straight away unless an admin asks for a quiet period
+    expect(res.body.settings.auto_update_wait_minutes).toBe('0');
   });
 
   it('accepts on/off and a quiet period, and rejects nonsense', async () => {
@@ -85,12 +86,15 @@ describe('the admin can steer automatic updates', () => {
       request(ctx.app).put('/api/system/settings').set('Cookie', admin).send({ key, value });
 
     expect((await put('auto_update', 'off')).status).toBe(200);
-    expect((await put('auto_update_idle_minutes', '15')).status).toBe(200);
+    expect((await put('auto_update_wait_minutes', '15')).status).toBe(200);
     expect((await put('auto_update', 'maybe')).status).toBe(400);
-    expect((await put('auto_update_idle_minutes', '0')).status).toBe(400);
+    expect((await put('auto_update_wait_minutes', 'soon')).status).toBe(400);
+    // the retired key is no longer a setting at all
+    expect((await put('auto_update_idle_minutes', '3')).status).toBe(400);
 
     const res = await request(ctx.app).get('/api/system/settings').set('Cookie', admin);
     expect(res.body.settings.auto_update).toBe('off');
-    expect(res.body.settings.auto_update_idle_minutes).toBe('15');
+    expect(res.body.settings.auto_update_wait_minutes).toBe('15');
+    expect((await put('auto_update_wait_minutes', '0')).status).toBe(200);
   });
 });

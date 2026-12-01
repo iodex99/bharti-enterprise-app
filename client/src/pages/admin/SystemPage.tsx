@@ -18,7 +18,11 @@ type UpdateStatus = {
 
 export default function SystemPage() {
   const queryClient = useQueryClient();
-  const { data: recon, isLoading: reconLoading, refetch } = useQuery({
+  const {
+    data: recon,
+    isLoading: reconLoading,
+    refetch,
+  } = useQuery({
     queryKey: ['system', 'reconciliation'],
     queryFn: () => api.get<Reconciliation>('/api/system/reconciliation'),
   });
@@ -34,7 +38,8 @@ export default function SystemPage() {
   const [days, setDays] = useState<string | null>(null);
   const [error, setError] = useState('');
   const saveDays = useMutation({
-    mutationFn: (value: string) => api.put('/api/system/settings', { key: 'delayed_job_days', value }),
+    mutationFn: (value: string) =>
+      api.put('/api/system/settings', { key: 'delayed_job_days', value }),
     onSuccess: () => {
       setError('');
       void queryClient.invalidateQueries({ queryKey: ['system', 'settings'] });
@@ -80,7 +85,11 @@ export default function SystemPage() {
           <h2 className="text-sm font-bold text-gray-900">
             Inventory self-check{' '}
             {recon &&
-              (recon.ok ? <Badge tone="green">all good</Badge> : <Badge tone="red">attention</Badge>)}
+              (recon.ok ? (
+                <Badge tone="green">all good</Badge>
+              ) : (
+                <Badge tone="red">attention</Badge>
+              ))}
           </h2>
           <Button variant="secondary" onClick={() => void refetch()}>
             Re-run
@@ -99,15 +108,12 @@ export default function SystemPage() {
           ))}
         </ul>
         <p className="mt-3 text-xs text-gray-400">
-          These checks re-derive the stock ledger's conservation rules. If one ever fails,
-          take a backup and contact support — do not keep entering data.
+          These checks re-derive the stock ledger's conservation rules. If one ever fails, take a
+          backup and contact support — do not keep entering data.
         </p>
       </section>
 
-      <AutoUpdateCard
-        supervised={status?.supervised ?? false}
-        settings={settings?.settings}
-      />
+      <AutoUpdateCard supervised={status?.supervised ?? false} settings={settings?.settings} />
 
       <DemoCard />
 
@@ -157,7 +163,7 @@ function AutoUpdateCard({
   const [note, setNote] = useState('');
 
   const enabled = (settings?.auto_update ?? 'on') !== 'off';
-  const effectiveMinutes = minutes ?? settings?.auto_update_idle_minutes ?? '3';
+  const effectiveMinutes = minutes ?? settings?.auto_update_wait_minutes ?? '0';
 
   const save = useMutation({
     mutationFn: (s: { key: string; value: string }) => api.put('/api/system/settings', s),
@@ -180,7 +186,9 @@ function AutoUpdateCard({
       </h2>
       <p className="mb-3 text-sm text-gray-600">
         {enabled
-          ? 'New versions install by themselves once nobody has used the app for the time below, so no one loses a half-typed form. The database is backed up first, and a version that fails to start is rolled back automatically.'
+          ? Number(effectiveMinutes) > 0
+            ? 'New versions install by themselves once nobody has used the app for the time below, so no one loses a half-typed form. The database is backed up first, and a version that fails to start is rolled back automatically.'
+            : 'New versions install by themselves within a minute of being released (the app restarts for a few seconds). The database is backed up first, and a version that fails to start is rolled back automatically.'
           : 'Off: new versions wait for an admin to press “Update now” in the banner.'}
         {!supervised && (
           <span className="ml-1 text-xs text-gray-400">(only applies on the office server)</span>
@@ -199,11 +207,11 @@ function AutoUpdateCard({
             className="flex items-end gap-2"
             onSubmit={(e) => {
               e.preventDefault();
-              save.mutate({ key: 'auto_update_idle_minutes', value: effectiveMinutes });
+              save.mutate({ key: 'auto_update_wait_minutes', value: effectiveMinutes });
             }}
           >
             <div className="w-56">
-              <Field label="Wait until nobody has worked for (minutes)">
+              <Field label="Wait until nobody has worked for (minutes, 0 = straight away)">
                 <TextInput
                   inputMode="numeric"
                   value={effectiveMinutes}
@@ -244,7 +252,8 @@ function DemoCard() {
   const enter = useMutation({
     mutationFn: (fresh: boolean) => api.post(`/api/system/demo/enter${fresh ? '?fresh=1' : ''}`),
     onSuccess: finishSwitch,
-    onError: (err) => setError(err instanceof ApiError ? err.message : 'Could not start demo mode.'),
+    onError: (err) =>
+      setError(err instanceof ApiError ? err.message : 'Could not start demo mode.'),
   });
   const exit = useMutation({
     mutationFn: () => api.post('/api/system/demo/exit'),
@@ -257,7 +266,8 @@ function DemoCard() {
       setError('');
       void queryClient.invalidateQueries({ queryKey: ['system', 'demo'] });
     },
-    onError: (err) => setError(err instanceof ApiError ? err.message : 'Could not remove demo data.'),
+    onError: (err) =>
+      setError(err instanceof ApiError ? err.message : 'Could not remove demo data.'),
   });
 
   const busy = enter.isPending || exit.isPending || remove.isPending;
@@ -266,12 +276,16 @@ function DemoCard() {
     <section className="rounded-2xl border border-amber-200 bg-amber-50/50 p-4">
       <h2 className="mb-1 text-sm font-bold text-gray-900">
         🎭 Demo mode{' '}
-        {demo?.active ? <Badge tone="amber">ACTIVE — sample data</Badge> : <Badge tone="gray">off</Badge>}
+        {demo?.active ? (
+          <Badge tone="amber">ACTIVE — sample data</Badge>
+        ) : (
+          <Badge tone="gray">off</Badge>
+        )}
       </h2>
       <p className="mb-3 text-sm text-gray-600">
-        Runs the app on a completely separate sample database (~3 months of realistic
-        business) for giving demos. Real records are never read or touched. Switching
-        signs everyone out — demo sign-in is <code>admin / Admin@123</code>.
+        Runs the app on a completely separate sample database (~3 months of realistic business) for
+        giving demos. Real records are never read or touched. Switching signs everyone out — demo
+        sign-in is <code>admin / Admin@123</code>.
       </p>
       <div className="flex flex-wrap gap-2">
         {!demo?.active && (
@@ -279,12 +293,20 @@ function DemoCard() {
             <Button
               disabled={busy}
               onClick={() => {
-                if (confirm('Start demo mode? You will be signed out and can sign in with admin / Admin@123.')) {
+                if (
+                  confirm(
+                    'Start demo mode? You will be signed out and can sign in with admin / Admin@123.',
+                  )
+                ) {
                   enter.mutate(false);
                 }
               }}
             >
-              {enter.isPending ? 'Preparing demo…' : demo?.demoExists ? 'Enter demo mode' : 'Create & enter demo mode'}
+              {enter.isPending
+                ? 'Preparing demo…'
+                : demo?.demoExists
+                  ? 'Enter demo mode'
+                  : 'Create & enter demo mode'}
             </Button>
             {demo?.demoExists && (
               <>
@@ -319,7 +341,11 @@ function DemoCard() {
             variant="danger"
             disabled={busy}
             onClick={() => {
-              if (confirm('Exit demo mode and return to real data? You will sign back in with your usual account.')) {
+              if (
+                confirm(
+                  'Exit demo mode and return to real data? You will sign back in with your usual account.',
+                )
+              ) {
                 exit.mutate();
               }
             }}

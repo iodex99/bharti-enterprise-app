@@ -84,5 +84,15 @@ test('a saved photo shows in the list itself and opens full screen', async ({ pa
   const tile = cut.getByRole('button', { name: /^Maroon ·/ }).last();
   await expect(tile.locator('img')).toBeVisible();
   await tile.click();
-  await expect(cut.getByRole('img', { name: 'Reference' })).toBeVisible();
+  // the roll has its purchase photo, so there is no photo to add here at all…
+  await expect(cut.locator('input[type=file]')).toHaveCount(0);
+  await cut.getByLabel('Size').selectOption({ label: 'HR' });
+  await cut.getByLabel('Code 1').fill('PH-1');
+  await cut.getByRole('textbox', { name: 'Dozens' }).fill('1');
+  await cut.getByLabel('Cloth per piece 1').fill('10');
+  await cut.getByLabel('Pieces across width 1').fill('3');
+  await page.getByRole('button', { name: 'Record cutting' }).click();
+  await expect(cut).toBeHidden();
+  // …and the new code carries the purchase photo straight into the list
+  await expect(page.getByRole('button', { name: /^View PH-1-HR/i }).first()).toBeVisible();
 });

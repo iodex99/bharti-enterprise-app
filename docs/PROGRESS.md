@@ -161,6 +161,11 @@ restart check and watching one real push land (go-live checklist items 3 and 14)
   under Pending Dues; phone bottom bar, 44px targets, status chips, folded filters,
   in-app photo viewer.
 
+**v1.0.31 (2026-12-01, ADR-051 revised, ADR-053):** updates install straight away with
+GitHub-limit-proof checks; each size of a roll has its own fixed code; cutting is one
+window. The client PC was stuck on v1.0.28 — it needs ONE manual update (INSTALL_CLIENT
+§9 one-liner) to get the new updater; after that it self-updates within minutes.
+
 **Cloth-first cutting (2026-12-01, ADR-051/052):** + New cutting opens on photo tiles of
 the cloth in stock; one code per roll, typed only on its first cutting and locked after;
 the next cutting of a roll is pre-filled from its last one; product photo defaults to the

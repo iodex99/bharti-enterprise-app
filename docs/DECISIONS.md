@@ -266,17 +266,26 @@ One line per locked decision; expand only when the reasoning is non-obvious.
   at click time (Take photo vs From gallery) — touch devices only — and scales photos
   over 1.5 MB to 2000px JPEG in the browser before upload (the server still re-encodes
   to 1600px webp); any failure uploads the original.
-- **ADR-051** **One cloth roll = one code, fixed by its first cutting; cutting starts
-  from the cloth photos.** + New cutting opens on photo tiles of the RAW lots with cloth
-  left (purchase photo; used-up rolls are simply absent). The code is typed once per
-  cutting (all size lines share it — the API still takes `code` per line, and the server
-  rejects mixed codes with 400). A roll's code = the code of its earliest non-deleted
-  cutting (`clothCode`); a later cutting with another code → 409; an edit ignores its own
-  batch, so a roll's only cutting may still be re-coded; deleting all its cuttings frees
-  the roll. The next cutting of a roll is pre-filled from its LAST cutting (sizes, cloth
-  per piece, pieces across; `lastCutTemplate`) — editable, only pieces left blank. The
-  product photo defaults to the purchase photo (or, for a cut roll, its code's photo).
-  Supersedes the per-line code entry of ADR-030 (codes are still born at cutting).
+- **ADR-051** **Each size of a cloth roll has its own code, fixed by the first cutting of
+  that size; cutting happens in one window that starts from the cloth photos.** (Revised
+  the same day: v1.0.29 had one code per roll — the owner clarified that HR, PIPE and
+  JUMBO of one cloth carry different codes.) The cutting window shows a strip of photo
+  tiles of the RAW lots with cloth left (purchase photo; used-up rolls are simply absent)
+  and the size lines below. `clothSizes(roll)` = every size cut from the roll, with the
+  code of its EARLIEST non-deleted cutting and the cloth per piece / pieces across of its
+  LATEST; a later cutting of that size with another code → 409; an edit ignores its own
+  batch, so a size's only cutting may still be re-coded; deleting all cuttings frees the
+  roll. A roll cut before opens with one line per remembered size (code locked, geometry
+  filled, pieces blank); lines left without pieces are not sent. New codes take the
+  purchase photo automatically; existing codes keep theirs; a photo box is shown only for
+  a roll without a purchase photo.
 - **ADR-052** **Receiving goods needs no photo** (supersedes ADR-032). The code's photo —
   the cloth photo from the purchase — identifies returned goods on the receive form and
   in checking; `imagePath` on receipts is optional and old receipt photos are kept.
+- **ADR-053** **Updates install as soon as they are found** (revises ADR-043's quiet
+  wait). The office was never quiet for 3 minutes and stayed on v1.0.28. New setting
+  `auto_update_wait_minutes` (default 0; the old `auto_update_idle_minutes` is retired so
+  a stored 3 no longer applies). Feed checks reach GitHub at most once per 55 s however
+  many screens poll (anonymous API = 60/hour per IP, often shared by an ISP), and fall
+  back to the github.com `releases/latest` redirect + fixed asset URLs when the API
+  refuses. A version whose update was rolled back is not auto-retried (newer ones are).

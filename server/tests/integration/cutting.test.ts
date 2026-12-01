@@ -427,7 +427,7 @@ describe('cutting v2', () => {
       .send({ reason: 'nope' });
     expect(opVoid.status).toBe(403);
   });
-  it('one cloth = one code: a cut roll keeps its code; only the first cutting sets it', async () => {
+  it('each size of a roll gets its own code, fixed by the first cutting of that size', async () => {
     const roll = await makePurchase();
     const cut = (lines: Array<{ sizeId: number; code: string }>, id?: number) =>
       (id ? request(ctx.app).put(`/api/cutting/${id}`) : request(ctx.app).post('/api/cutting'))
@@ -437,66 +437,70 @@ describe('cutting v2', () => {
           rawLotType: 'purchase',
           rawLotId: roll,
           notes: '',
-          lines: lines.map((l) => ({ ...l, qtyPcs: 12, clothPerPcInchC: 1000, widthCount: 4 })),
+          lines: lines.map((l) => ({
+            ...l,
+            qtyPcs: 12,
+            clothPerPcInchC: l.sizeId === 1 ? 1000 : 1200,
+            widthCount: l.sizeId === 1 ? 4 : 3,
+          })),
         });
-    const codeOf = async (exclude = 0) =>
+    const sizesOf = async (exclude = 0) =>
       (
         await request(ctx.app)
-          .get(`/api/cutting/cloth-code?lotType=purchase&lotId=${roll}&excludeBatchId=${exclude}`)
+          .get(`/api/cutting/cloth-sizes?lotType=purchase&lotId=${roll}&excludeBatchId=${exclude}`)
           .set('Cookie', owner)
-      ).body.code as string | null;
+      ).body.sizes as Array<{
+        sizeId: number;
+        code: string;
+        clothPerPcInchC: number;
+        widthCount: number;
+      }>;
 
-    // a fresh roll has no code yet — the first cutting may type one…
-    expect(await codeOf()).toBeNull();
-    // …but every size of a cutting uses the same code
-    const mixed = await cut([
+    // a fresh roll remembers nothing; different sizes may take different codes
+    expect(await sizesOf()).toEqual([]);
+    const first = await cut([
       { sizeId: 1, code: '700' },
       { sizeId: 2, code: '701' },
     ]);
-    expect(mixed.status).toBe(400);
-    expect(mixed.body.error).toMatch(/same code/i);
-
-    const first = await cut([
-      { sizeId: 1, code: '700' },
-      { sizeId: 2, code: '700' },
-    ]);
     expect(first.status).toBe(201);
-    expect(await codeOf()).toBe('700');
-    // the next cutting of this roll starts from how it was last cut
-    const info = (
-      await request(ctx.app)
-        .get(`/api/cutting/cloth-code?lotType=purchase&lotId=${roll}`)
-        .set('Cookie', owner)
-    ).body as { lines: Array<{ sizeId: number; clothPerPcInchC: number; widthCount: number }> };
-    expect(info.lines).toEqual([
-      { sizeId: 1, clothPerPcInchC: 1000, widthCount: 4 },
-      { sizeId: 2, clothPerPcInchC: 1000, widthCount: 4 },
+    expect(await sizesOf()).toMatchObject([
+      { sizeId: 1, code: '700', clothPerPcInchC: 1000, widthCount: 4 },
+      { sizeId: 2, code: '701', clothPerPcInchC: 1200, widthCount: 3 },
     ]);
     const lots = (await request(ctx.app).get('/api/stock/raw').set('Cookie', owner)).body
-      .lots as Array<{
-      lotId: number;
-      lotType: string;
-      fixedCode: string | null;
-    }>;
-    expect(lots.find((l) => l.lotType === 'purchase' && l.lotId === roll)?.fixedCode).toBe('700');
+      .lots as Array<{ lotId: number; lotType: string; cutCodes: string | null }>;
+    expect(lots.find((l) => l.lotType === 'purchase' && l.lotId === roll)?.cutCodes).toBe(
+      '700-XS, 701-S1',
+    );
 
-    // while it is the roll's only cutting, editing it may still change the code
-    expect(await codeOf(first.body.id)).toBeNull();
-    const recoded = await cut([{ sizeId: 1, code: '702' }], first.body.id);
+    // while it is the only cutting, editing it may still re-code a size
+    expect(await sizesOf(first.body.id)).toEqual([]);
+    const recoded = await cut(
+      [
+        { sizeId: 1, code: '702' },
+        { sizeId: 2, code: '701' },
+      ],
+      first.body.id,
+    );
     expect(recoded.status).toBe(200);
-    expect(await codeOf()).toBe('702');
 
-    // a later cutting of the same roll cannot take a different code
-    const other = await cut([{ sizeId: 2, code: '799' }]);
-    expect(other.status).toBe(409);
-    expect(other.body.error).toMatch(/already cut as code 702/);
-    const second = await cut([{ sizeId: 2, code: '702' }]);
+    // a later cutting of a size already cut from this roll must keep its code…
+    const wrong = await cut([{ sizeId: 1, code: '799' }]);
+    expect(wrong.status).toBe(409);
+    expect(wrong.body.error).toMatch(/XS from this cloth was already cut as code 702/);
+    const second = await cut([{ sizeId: 1, code: '702' }]);
     expect(second.status).toBe(201);
-    // …and now the first cutting can no longer re-code the roll either
-    const lockedEdit = await cut([{ sizeId: 1, code: '703' }], first.body.id);
+    // …and now the first cutting can no longer re-code that size either
+    const lockedEdit = await cut(
+      [
+        { sizeId: 1, code: '703' },
+        { sizeId: 2, code: '701' },
+      ],
+      first.body.id,
+    );
     expect(lockedEdit.status).toBe(409);
 
-    // deleting every cutting of a roll frees it for a new code
+    // deleting every cutting of a roll frees it
     expect(
       (await request(ctx.app).delete(`/api/cutting/${second.body.id}`).set('Cookie', operator))
         .status,
@@ -505,6 +509,6 @@ describe('cutting v2', () => {
       (await request(ctx.app).delete(`/api/cutting/${first.body.id}`).set('Cookie', operator))
         .status,
     ).toBe(200);
-    expect(await codeOf()).toBeNull();
+    expect(await sizesOf()).toEqual([]);
   });
 });

@@ -51,13 +51,16 @@ export function stockRoutes(): Router {
                 l.color_id AS colorId, c.name AS colorName,
                 p.doc_no AS purchaseDocNo, p.purchase_date AS purchaseDate,
                 p.width_inch_c AS purchaseWidthInchC, p.image_path AS imagePath,
-                -- the code this roll is fixed to by its first cutting (ADR-051)
-                (SELECT m2.code FROM cutting_batches b2
+                -- the size-codes this roll was already cut into, e.g. "315-HR, 316-PIPE" (ADR-051)
+                (SELECT GROUP_CONCAT(label, ', ') FROM (
+                   SELECT DISTINCT m2.code || '-' || s2.code AS label
+                   FROM cutting_batches b2
                    JOIN cutting_lines l2 ON l2.cutting_batch_id = b2.id
                    JOIN models m2 ON m2.id = l2.model_id
-                  WHERE b2.raw_lot_type = l.lot_type AND b2.raw_lot_id = l.lot_id
-                    AND b2.voided_at IS NULL
-                  ORDER BY b2.id, l2.id LIMIT 1) AS fixedCode,
+                   JOIN sizes s2 ON s2.id = l2.size_id
+                   WHERE b2.raw_lot_type = l.lot_type AND b2.raw_lot_id = l.lot_id
+                     AND b2.voided_at IS NULL
+                   ORDER BY s2.sort_order, s2.code)) AS cutCodes,
                 v.id AS vendorId, v.name AS vendorName,
                 o.doc_no AS openingDocNo, o.width_inch_c AS openingWidthInchC,
                 SUM(l.qty) AS qtyInchC

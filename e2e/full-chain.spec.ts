@@ -51,7 +51,7 @@ test('purchase → cutting → job work → checking → packing (+bundle) → f
     .last()
     .click();
   await cutDialog.getByLabel('Size').selectOption({ label: 'JUMBO' });
-  await cutDialog.getByLabel('Code number').fill(code);
+  await cutDialog.getByLabel('Code 1').fill(code);
   await cutDialog.getByRole('textbox', { name: 'Dozens' }).fill('5');
   await cutDialog.getByLabel('Cloth per piece 1').fill('14');
   await cutDialog.getByLabel('Pieces across width 1').fill('2');

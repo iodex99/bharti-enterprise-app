@@ -45,7 +45,7 @@ test('issue goods, partial receipts with photo, auto-complete, contractor analyt
     .last()
     .click();
   await cutDialog.getByLabel('Size').selectOption({ label: 'PIPE' });
-  await cutDialog.getByLabel('Code number').fill(code);
+  await cutDialog.getByLabel('Code 1').fill(code);
   await cutDialog.getByRole('textbox', { name: 'Dozens' }).fill('10');
   await cutDialog.getByLabel('Cloth per piece 1').fill('10');
   await cutDialog.getByLabel('Pieces across width 1').fill('3');

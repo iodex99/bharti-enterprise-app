@@ -114,8 +114,8 @@ export function UpdateBanner({ canUpdate = true }: { canUpdate?: boolean }) {
     return (
       <Banner tone="progress">
         <Spinner />
-        Updating to {status?.latest ?? 'new version'}… the app will restart itself. Please wait,
-        do not close this page.
+        Updating to {status?.latest ?? 'new version'}… the app will restart itself. Please wait, do
+        not close this page.
       </Banner>
     );
   }
@@ -136,8 +136,7 @@ export function UpdateBanner({ canUpdate = true }: { canUpdate?: boolean }) {
   if (result === 'failed') {
     return (
       <Banner tone="error">
-        Update could not start{status?.detail ? `: ${status.detail}` : ''}. You can try again
-        later.
+        Update could not start{status?.detail ? `: ${status.detail}` : ''}. You can try again later.
         <button className="ml-3 underline" onClick={() => setResult(null)}>
           Dismiss
         </button>
@@ -181,8 +180,8 @@ export function UpdateBanner({ canUpdate = true }: { canUpdate?: boolean }) {
         )}
         {canUpdate && status.kind === 'apk' && (
           <span className="ml-2 text-xs opacity-70">
-            (this one replaces the app itself — open the downloaded file to install; your data
-            stays on the device)
+            (this one replaces the app itself — open the downloaded file to install; your data stays
+            on the device)
           </span>
         )}
         {canUpdate && status.kind !== 'apk' && status.supervised && (
@@ -195,12 +194,15 @@ export function UpdateBanner({ canUpdate = true }: { canUpdate?: boolean }) {
         )}
         {status.supervised && status.autoUpdate && status.kind !== 'apk' && (
           <span className="ml-2 text-xs opacity-70">
-            Installs by itself once everyone has stopped working for{' '}
-            {status.autoUpdateIdleMinutes ?? 3} minutes — or press Update now.
+            {(status.autoUpdateIdleMinutes ?? 0) > 0
+              ? `Installs by itself once everyone has stopped working for ${status.autoUpdateIdleMinutes} minutes — or press Update now.`
+              : 'Installs by itself within a minute — the app restarts briefly.'}
           </span>
         )}
         {!status.supervised && (
-          <span className="ml-2 text-xs opacity-70">(auto-update available on the office server)</span>
+          <span className="ml-2 text-xs opacity-70">
+            (auto-update available on the office server)
+          </span>
         )}
       </Banner>
     );

@@ -63,7 +63,17 @@ type StatusPayload = {
 let memoryStatus: StatusPayload | null = null;
 let latestKnown: ReleaseInfo | null = null;
 let lastCheckedAt: string | null = null;
+let lastAttemptAt = 0;
 let updateRunning = false;
+
+/**
+ * GitHub allows an UNAUTHENTICATED caller 60 API requests per hour per IP — and many
+ * Indian ISPs put a whole neighbourhood behind one IP. Every open screen used to ask
+ * GitHub once a minute on top of the server's own poll, so the budget ran out within
+ * minutes and update checks silently failed for most of each hour. Now the server asks
+ * GitHub at most once per this gap; everybody else gets the cached answer.
+ */
+const MIN_CHECK_GAP_MS = 55_000;
 
 function statusFile(): string {
   return path.join(ROOT, 'update-status.json');
@@ -140,7 +150,45 @@ async function fetchJson(url: string): Promise<unknown> {
   return res.json();
 }
 
+/**
+ * The latest release WITHOUT the GitHub API: github.com/<repo>/releases/latest redirects
+ * to …/releases/tag/<tag>, and release assets have fixed download URLs. The web site is
+ * not subject to the 60-per-hour API limit, so this keeps updates flowing when the API
+ * refuses us. (No release notes this way — they are only cosmetic.)
+ */
+async function latestViaWeb(): Promise<ReleaseInfo> {
+  const res = await fetch(`https://github.com/${REPO}/releases/latest`, {
+    headers: { 'User-Agent': 'bharti-app' },
+    redirect: 'manual',
+  });
+  const location = res.headers.get('location') ?? '';
+  const tag = location.match(/\/releases\/tag\/([^/?#]+)$/)?.[1];
+  if (!tag) throw new Error(`web feed: no release tag (HTTP ${res.status})`);
+  const version = decodeURIComponent(tag);
+  const base = `https://github.com/${REPO}/releases/download/${tag}`;
+  const zipName = `bharti-app-${version}.zip`;
+  return {
+    version,
+    zipName,
+    zipUrl: `${base}/${zipName}`,
+    zipApiUrl: null,
+    checksumsUrl: `${base}/checksums.txt`,
+    checksumsApiUrl: null,
+    notes: '',
+    publishedAt: null,
+  };
+}
+
+/** Test seam: forget the last check so the next one reaches the feed. */
+export function resetUpdateCheckThrottleForTest(): void {
+  lastAttemptAt = 0;
+}
+
 export async function checkForUpdate(): Promise<ReturnType<typeof getUpdateStatus>> {
+  // every open screen calls this every minute — only one call per gap reaches GitHub
+  // (the mock feed used by drills has no such limit and is polled every few seconds)
+  if (!FEED_URL && Date.now() - lastAttemptAt < MIN_CHECK_GAP_MS) return getUpdateStatus();
+  lastAttemptAt = Date.now();
   const url = FEED_URL
     ? `${FEED_URL.replace(/\/$/, '')}/latest.json`
     : `https://api.github.com/repos/${REPO}/releases/latest`;
@@ -156,8 +204,17 @@ export async function checkForUpdate(): Promise<ReturnType<typeof getUpdateStatu
       lastCheckedAt = new Date().toISOString();
     }
   } catch (err) {
-    // Offline or GitHub unreachable — not an error state, just no banner.
     console.warn(`[update] check failed: ${(err as Error).message}`);
+    // API refused (rate limit) or unreachable: try the plain web site instead
+    if (!FEED_URL) {
+      try {
+        latestKnown = await latestViaWeb();
+        lastCheckedAt = new Date().toISOString();
+      } catch (webErr) {
+        // Offline — not an error state, just no banner.
+        console.warn(`[update] web check failed: ${(webErr as Error).message}`);
+      }
+    }
   }
   return getUpdateStatus();
 }
@@ -175,14 +232,19 @@ export async function checkForUpdate(): Promise<ReturnType<typeof getUpdateStatu
 // database up first, health-gates the new version and rolls back automatically.
 // ---------------------------------------------------------------------------
 
-const DEFAULT_IDLE_MINUTES = 3;
+/**
+ * Minutes the office must be quiet before an update installs. 0 = install as soon as one
+ * is found (the owner's choice, 2026-12-01: an office that is never quiet for 3 minutes
+ * never updated). Stored under a NEW key so a wait saved under the old 3-minute regime
+ * (`auto_update_idle_minutes`) no longer holds updates back.
+ */
+const DEFAULT_WAIT_MINUTES = 0;
 
 /** Reads a setting without letting a DB problem break the update loop. */
 function setting(key: string): string | null {
   try {
     const row = getDb().prepare('SELECT value FROM settings WHERE key = ?').get(key) as
-      | { value: string }
-      | undefined;
+      { value: string } | undefined;
     return row?.value ?? null;
   } catch {
     return null;
@@ -191,8 +253,8 @@ function setting(key: string): string | null {
 
 export function autoUpdateConfig(): { enabled: boolean; idleMinutes: number } {
   const enabled = (setting('auto_update') ?? 'on') !== 'off';
-  const raw = Number(setting('auto_update_idle_minutes') ?? DEFAULT_IDLE_MINUTES);
-  const idleMinutes = Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_IDLE_MINUTES;
+  const raw = Number(setting('auto_update_wait_minutes') ?? DEFAULT_WAIT_MINUTES);
+  const idleMinutes = Number.isFinite(raw) && raw >= 0 ? raw : DEFAULT_WAIT_MINUTES;
   return { enabled, idleMinutes };
 }
 
@@ -209,8 +271,19 @@ export function maybeAutoUpdate(): { applied: boolean; reason: string } {
   const { enabled, idleMinutes } = autoUpdateConfig();
   if (!enabled) return { applied: false, reason: 'auto-update turned off' };
 
+  // A version that already failed to start here was rolled back by the supervisor —
+  // retrying it every minute would back up, restart and roll back for ever. Wait for
+  // the next release instead (an admin can still press "Update now").
+  const last = readStatusFile();
+  if (last?.state === 'rolled_back' && last.fromVersion === latestKnown.version) {
+    return {
+      applied: false,
+      reason: `${latestKnown.version} failed to start and was rolled back — waiting for a newer release`,
+    };
+  }
+
   const idle = idleSeconds();
-  if (idle < idleMinutes * 60) {
+  if (idleMinutes > 0 && idle < idleMinutes * 60) {
     return { applied: false, reason: `waiting for a quiet moment (idle ${idle}s)` };
   }
 
@@ -239,9 +312,7 @@ export function startUpdatePolling(): void {
   setInterval(() => void tick(), minutes * 60 * 1000).unref();
 }
 
-export type StartUpdateResult =
-  | { ok: true }
-  | { ok: false; code: number; error: string };
+export type StartUpdateResult = { ok: true } | { ok: false; code: number; error: string };
 
 /** Kick off download → verify → stage → exit(42). Runs async; caller polls status. */
 export function startUpdate(onReadyToRestart: () => void): StartUpdateResult {
@@ -304,10 +375,13 @@ async function runUpdate(release: ReleaseInfo, onReadyToRestart: () => void): Pr
   // Sanity: staged release must self-identify with the same version and be runnable.
   const stagedVersionFile = path.join(targetDir, 'version.json');
   const stagedEntry = path.join(targetDir, 'server', 'dist', 'index.js');
-  if (!fs.existsSync(stagedEntry)) throw new Error('Staged release is missing server/dist/index.js');
+  if (!fs.existsSync(stagedEntry))
+    throw new Error('Staged release is missing server/dist/index.js');
   const staged = JSON.parse(fs.readFileSync(stagedVersionFile, 'utf8')) as { version?: string };
   if (`v${staged.version}` !== version && staged.version !== version) {
-    throw new Error(`Staged version.json (${staged.version}) does not match release tag (${version})`);
+    throw new Error(
+      `Staged version.json (${staged.version}) does not match release tag (${version})`,
+    );
   }
 
   const tmp = `${pendingFile()}.tmp`;
@@ -326,7 +400,10 @@ async function downloadTo(url: string, dest: string): Promise<void> {
     redirect: 'follow',
   });
   if (!res.ok || !res.body) throw new Error(`Download failed: ${res.status} ${url}`);
-  await pipeline(Readable.fromWeb(res.body as import('node:stream/web').ReadableStream), fs.createWriteStream(dest));
+  await pipeline(
+    Readable.fromWeb(res.body as import('node:stream/web').ReadableStream),
+    fs.createWriteStream(dest),
+  );
 }
 
 async function sha256File(file: string): Promise<string> {
@@ -349,7 +426,9 @@ function extractZip(zipPath: string, targetDir: string): Promise<void> {
     proc.stderr.on('data', (c: Buffer) => (stderr += c.toString()));
     proc.on('error', reject);
     proc.on('exit', (code) =>
-      code === 0 ? resolve() : reject(new Error(`extract failed (${code}): ${stderr.slice(0, 400)}`)),
+      code === 0
+        ? resolve()
+        : reject(new Error(`extract failed (${code}): ${stderr.slice(0, 400)}`)),
     );
   });
 }

@@ -5,6 +5,20 @@ commit messages; this file is the human-curated history.
 
 ## Unreleased
 
+- 2026-12-01 — **Updates install straight away; each size of a cloth has its own code;
+  cutting in one window.** Auto-update: no 3-minute quiet wait any more (new setting
+  `auto_update_wait_minutes`, default 0 — the old `auto_update_idle_minutes` is retired so
+  a saved 3 no longer holds updates back); the server asks GitHub at most once a minute
+  however many screens poll (every open screen used to ask, burning GitHub's 60-per-hour
+  anonymous limit within minutes); when the API refuses, the release is found through the
+  plain github.com redirect (no API limit); a version the supervisor rolled back is not
+  retried every minute. Cutting: HR / PIPE / JUMBO of one roll each get their OWN code,
+  typed the first time that size is cut from the roll and locked after (replaces the
+  one-code-per-roll rule of v1.0.29); the form is one window — cloth photo strip on top,
+  sizes below, pre-filled for a roll cut before; a size left without pieces is skipped;
+  new codes take the purchase photo automatically (a photo box appears only for a roll
+  without one). `GET /api/cutting/cloth-sizes` replaces `cloth-code`; raw lots carry
+  `cutCodes`. ADR-051 (revised), ADR-053.
 - 2026-12-01 — New cutting: after tapping a roll, a banner says what to do — *Cut before as
   code X* (sizes, cloth per piece, pieces across filled in; enter the pieces) or *First
   cutting of this cloth* (type the code and every size's details). ADR-051.

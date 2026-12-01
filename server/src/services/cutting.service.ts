@@ -94,84 +94,75 @@ function rawLotModelId(db: Db, lotType: 'purchase' | 'opening', lotId: number): 
   ).model_id;
 }
 
+/** What a roll remembers about one size it was cut into (ADR-051, per size since v1.0.31). */
+export type ClothSize = {
+  sizeId: number;
+  sizeCode: string;
+  /** fixed by the FIRST cutting of this size from this roll */
+  code: string;
+  imagePath: string | null;
+  /** from the LATEST cutting of this size from this roll */
+  clothPerPcInchC: number | null;
+  widthCount: number | null;
+};
+
 /**
- * The code a cloth roll already carries (ADR-051). A roll's FIRST cutting gives it its
- * code number; every later cutting of the same roll must use that code — it is the same
- * cloth, so it is the same product. Deleted cuttings don't count, and an edit ignores
- * the batch being edited (so the only cutting of a roll can still change its code).
+ * Every size a cloth roll has been cut into, with its code and how it was cut (ADR-051).
+ * HR, PIPE, JUMBO… of one roll each get their OWN code number, given the first time that
+ * size is cut from the roll and fixed after — every later cutting of that size from that
+ * roll must use it. Cloth per piece and pieces across come from the latest cutting of the
+ * size, so the next cutting starts from them and only the pieces are typed. Deleted
+ * cuttings don't count, and an edit ignores the batch being edited (so a size's only
+ * cutting can still change its code).
  */
-export function clothCode(
+export function clothSizes(
   db: Db,
   lotType: 'purchase' | 'opening',
   lotId: number,
   excludeBatchId = 0,
-): { code: string; imagePath: string | null } | null {
-  const row = db
+): ClothSize[] {
+  const rows = db
     .prepare(
-      `SELECT m.code, m.image_path AS imagePath
+      `SELECT l.size_id AS sizeId, s.code AS sizeCode, s.sort_order AS sortOrder,
+              m.code, m.image_path AS imagePath,
+              l.cloth_per_pc_inch_c AS clothPerPcInchC, l.width_count AS widthCount
        FROM cutting_batches b
        JOIN cutting_lines l ON l.cutting_batch_id = b.id
        JOIN models m ON m.id = l.model_id
+       JOIN sizes s ON s.id = l.size_id
        WHERE b.raw_lot_type = ? AND b.raw_lot_id = ? AND b.voided_at IS NULL AND b.id != ?
-       ORDER BY b.id, l.id
-       LIMIT 1`,
+       ORDER BY b.id, l.id`,
     )
-    .get(lotType, lotId, excludeBatchId) as { code: string; imagePath: string | null } | undefined;
-  return row ?? null;
+    .all(lotType, lotId, excludeBatchId) as Array<ClothSize & { sortOrder: number }>;
+  const bySize = new Map<number, ClothSize & { sortOrder: number }>();
+  for (const r of rows) {
+    const seen = bySize.get(r.sizeId);
+    if (!seen) bySize.set(r.sizeId, { ...r });
+    // the code stays the first one; the geometry follows the latest cutting
+    else Object.assign(seen, { clothPerPcInchC: r.clothPerPcInchC, widthCount: r.widthCount });
+  }
+  return [...bySize.values()]
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.sizeCode.localeCompare(b.sizeCode))
+    .map(({ sortOrder: _sortOrder, ...size }) => size);
 }
 
-/**
- * How a roll was last cut — sizes, cloth per piece, pieces across the width — so the next
- * cutting of the same roll starts from it (ADR-051). Empty for a roll never cut.
- */
-export function lastCutTemplate(
-  db: Db,
-  lotType: 'purchase' | 'opening',
-  lotId: number,
-  excludeBatchId = 0,
-): Array<{ sizeId: number; clothPerPcInchC: number | null; widthCount: number | null }> {
-  const last = db
-    .prepare(
-      `SELECT id FROM cutting_batches
-       WHERE raw_lot_type = ? AND raw_lot_id = ? AND voided_at IS NULL AND id != ?
-       ORDER BY id DESC LIMIT 1`,
-    )
-    .get(lotType, lotId, excludeBatchId) as { id: number } | undefined;
-  if (!last) return [];
-  return db
-    .prepare(
-      `SELECT l.size_id AS sizeId, l.cloth_per_pc_inch_c AS clothPerPcInchC,
-              l.width_count AS widthCount
-       FROM cutting_lines l JOIN sizes s ON s.id = l.size_id
-       WHERE l.cutting_batch_id = ? AND s.deleted_at IS NULL AND s.is_active = 1
-       ORDER BY s.sort_order, s.code`,
-    )
-    .all(last.id) as Array<{
-    sizeId: number;
-    clothPerPcInchC: number | null;
-    widthCount: number | null;
-  }>;
-}
-
-/** One cloth = one code: every size uses the same code, and a cut roll keeps its code. */
+/** A size already cut from this roll keeps its code. */
 function codeRuleError(
   db: Db,
   input: CuttingPlanInput,
   excludeBatchId = 0,
-): { code: 400 | 409; error: string } | null {
-  const codes = new Set(input.lines.map((l) => l.code.trim().toUpperCase()));
-  if (codes.size > 1) {
-    return {
-      code: 400,
-      error: 'One cloth carries one code number — use the same code for every size.',
-    };
-  }
-  const fixed = clothCode(db, input.rawLotType, input.rawLotId, excludeBatchId);
-  if (fixed && fixed.code.toUpperCase() !== [...codes][0]) {
-    return {
-      code: 409,
-      error: `This cloth was already cut as code ${fixed.code} — its code stays ${fixed.code}.`,
-    };
+): { code: 409; error: string } | null {
+  const fixed = new Map(
+    clothSizes(db, input.rawLotType, input.rawLotId, excludeBatchId).map((s) => [s.sizeId, s]),
+  );
+  for (const line of input.lines) {
+    const size = fixed.get(line.sizeId);
+    if (size && size.code.toUpperCase() !== line.code.trim().toUpperCase()) {
+      return {
+        code: 409,
+        error: `${size.sizeCode} from this cloth was already cut as code ${size.code} — it stays ${size.code}.`,
+      };
+    }
   }
   return null;
 }

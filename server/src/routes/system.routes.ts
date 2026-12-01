@@ -28,11 +28,9 @@ const EDITABLE_SETTINGS: Record<string, z.ZodType> = {
   cloud_backup_dir: z.string().trim().max(300),
   // 'on' (default) lets the office PC apply releases by itself once nobody is working
   auto_update: z.enum(['on', 'off']),
-  // how long the office must be quiet before an automatic update is applied
-  auto_update_idle_minutes: z
-    .string()
-    .regex(/^\d{1,3}$/, 'Enter a number of minutes (1–999)')
-    .refine((v) => Number(v) > 0, 'Must be at least 1 minute'),
+  // how long the office must be quiet before an automatic update is applied;
+  // 0 (the default) installs as soon as a new version is found
+  auto_update_wait_minutes: z.string().regex(/^\d{1,3}$/, 'Enter a number of minutes (0–999)'),
 };
 
 const settingSchema = z.object({
@@ -68,7 +66,7 @@ export function systemRoutes(ops?: Router): Router {
     const settings: Record<string, string> = {
       delayed_job_days: '7',
       auto_update: 'on',
-      auto_update_idle_minutes: '3',
+      auto_update_wait_minutes: '0',
     };
     for (const row of rows) settings[row.key] = row.value;
     res.json({ settings });

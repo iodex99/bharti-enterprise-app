@@ -68,5 +68,7 @@ Status: ✅ done · 🚧 in progress · ⬜ planned
 | Take photo with the camera or pick from gallery (phones); big photos shrunk before upload | ✅ | v4 (ADR-050) |
 | Reference photos in every list (all size-codes on cutting; packing, stock, ledgers…) | ✅ | v4 (ADR-050) |
 | New cutting starts from photo tiles of the cloth in stock | ✅ | v4 (ADR-051) |
-| One code per cloth, fixed after its first cutting; sizes/cloth per pc/across remembered | ✅ | v4 (ADR-051) |
+| Each size of a cloth keeps its own code after its first cutting; cloth per pc/across remembered | ✅ | v4 (ADR-051) |
+| Cutting in one window (cloth photo strip + sizes) | ✅ | v4 (ADR-051) |
+| Updates install straight away; GitHub limit-proof checks | ✅ | v4 (ADR-053) |
 | Receiving goods without a photo (the code's photo is shown) | ✅ | v4 (ADR-052) |

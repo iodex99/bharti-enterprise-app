@@ -7,11 +7,10 @@ import { idParamGuard } from '../middleware/params';
 import { validateBody } from '../middleware/validate';
 import { idempotencyGuard, recordIdempotency } from '../middleware/idempotency';
 import {
-  clothCode,
+  clothSizes,
   createCuttingPlan,
   deleteCuttingBatch,
   editCuttingPlan,
-  lastCutTemplate,
   listCuttingBatches,
   voidCuttingBatch,
 } from '../services/cutting.service';
@@ -34,11 +33,11 @@ export function cuttingRoutes(): Router {
   });
 
   /**
-   * The code a cloth roll is fixed to by an earlier cutting (ADR-051), or null when this
-   * would be its first cutting, plus how it was last cut (sizes, cloth per piece, pieces
-   * across) so the next cutting starts from it. `excludeBatchId` = the batch being edited.
+   * Every size this cloth roll was already cut into: its fixed code (per size, ADR-051)
+   * and how it was last cut, so the next cutting starts from it. Empty for a roll never
+   * cut. `excludeBatchId` = the batch being edited.
    */
-  router.get('/cloth-code', requireAuth, (req, res) => {
+  router.get('/cloth-sizes', requireAuth, (req, res) => {
     const lotType = req.query.lotType === 'opening' ? 'opening' : 'purchase';
     const lotId = Number(req.query.lotId);
     const exclude = Number(req.query.excludeBatchId ?? 0);
@@ -46,12 +45,7 @@ export function cuttingRoutes(): Router {
       res.status(400).json({ error: 'lotId is required.' });
       return;
     }
-    const fixed = clothCode(getDb(), lotType, lotId, exclude);
-    res.json({
-      code: fixed?.code ?? null,
-      imagePath: fixed?.imagePath ?? null,
-      lines: lastCutTemplate(getDb(), lotType, lotId, exclude),
-    });
+    res.json({ sizes: clothSizes(getDb(), lotType, lotId, exclude) });
   });
 
   router.post(

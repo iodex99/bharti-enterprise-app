@@ -51,12 +51,18 @@ balance edits; every reconciliation check green at the end. Reference photos rea
 lists: raw lots (purchase photo), contractor + staff statement entries/breakdown (code
 photo, null for payments), discrepancies and opening balances.
 
-**Cloth codes (`cutting.test.ts`, ADR-051):** mixed codes in one cutting → 400; a roll's
-first cutting sets its code, later cuttings with another code → 409 (and the first can no
-longer re-code it), the only cutting of a roll can still be re-coded, deleting all its
-cuttings frees it; `cloth-code` returns the last cut's sizes/cloth per pc/across; raw lots
-carry `fixedCode`. E2E (`cutting.spec.ts`): a new cutting is made by tapping the roll's
-photo tile; cutting the same roll again shows the code locked and the geometry filled in.
+**Cloth codes (`cutting.test.ts`, ADR-051):** sizes of one roll take different codes; a
+size's first cutting fixes its code, a later cutting of that size with another code → 409
+(and the first can no longer re-code it), a size's only cutting can still be re-coded,
+deleting all cuttings frees the roll; `cloth-sizes` returns each size's code + latest cloth
+per pc/across; raw lots carry `cutCodes`. E2E (`cutting.spec.ts`): the cutting is made by
+tapping the roll's photo tile; cutting the same roll again shows HR's code locked and its
+geometry filled in; `photo-camera.spec.ts`: a new code takes the purchase photo into the
+list with no photo step.
+
+**Update checks (`tests/unit/update-check.test.ts`, ADR-053):** API used when it answers;
+rate-limited API → web-redirect fallback finds the release; ten polls reach GitHub once;
+offline → no banner. `auto-update-idle.test.ts`: wait defaults to 0, old key retired.
 Receipts without a photo are accepted (ADR-052; jobs/full-chain specs no longer upload).
 
 **Photos (`e2e/photo-camera.spec.ts`):** on a phone, Take photo opens the chooser with

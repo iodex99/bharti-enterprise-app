@@ -244,6 +244,14 @@ async function main() {
   step('supervisor boots v9.0.1 healthy', health1?.ok === true && health1?.version === '9.0.1');
   await login();
   step('admin can sign in on the sandbox install', cookie.startsWith('bharti_session='));
+  // The drill exercises the one-click path. Automatic installs (straight away by default
+  // since 2026-12-01) would race it, so the sandbox turns them off.
+  const autoOff = await fetch(`http://127.0.0.1:${PORT}/api/system/settings`, {
+    method: 'PUT',
+    headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ key: 'auto_update', value: 'off' }),
+  });
+  step('automatic updates switched off for the drill', autoOff.ok, `status=${autoOff.status}`);
 
   // ---------- drill 2: one-click update ----------
   console.log('\n== drill 2: update to v9.0.2 via the API ==');

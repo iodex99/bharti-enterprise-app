@@ -57,22 +57,21 @@ cloth is just cloth until it is cut. It immediately appears in **Inventory → R
 Material** (by color and vendor, with its width).
 
 ### 2. Cutting — where the code number is given
-**Production → Cutting → + New cutting.** The screen opens on **photos of every roll of
-cloth in stock** — the photo taken at purchase, with its colour, how much is left and how
-wide it is. **Tap the roll you are cutting.** A roll that is used up no longer appears.
-A banner then tells you which case it is — *first cutting* (fill everything in) or *cut
-before* (just the pieces).
+**Production → Cutting → + New cutting.** Everything happens in one window. At the top
+are **photos of every roll of cloth in stock** — the photo taken at purchase, its colour
+and how much is left. **Tap the roll you are cutting**; the sizes appear right below. A
+roll that is used up no longer appears.
 
-- **First time this roll is cut:** type its **CODE NUMBER** once — every size you cut
-  becomes code + size (e.g. `315-HR`), the **size-code** the goods carry from here on.
-- **Roll cut before:** its code is shown **locked 🔒** (also on its photo tile) — one roll
-  of cloth is always one code. Its sizes, cloth per piece and pieces across are **filled
-  in from the last cutting** — just enter how many pieces you cut (change anything else
-  if needed).
-- The **product photo** is filled in with the cloth's purchase photo — keep it, or take a
-  new one.
-- For each size: the pieces cut, the length one piece takes in **inches**, and **how many
-  pieces fit side-by-side across the cloth width**.
+- **Each size of a cloth has its own code** — HR, PIPE and JUMBO from the same roll can
+  carry different code numbers. Code + size (e.g. `315-HR`) is the **size-code** the
+  goods carry from here on.
+- **A size cut from this roll before** is already filled in: its code is **locked 🔒**,
+  and the cloth per piece and pieces across are remembered — **just enter the pieces**.
+  Leave the pieces empty for a size you are not cutting this time.
+- **A size cut for the first time** (or a new roll): type its code, the pieces, the length
+  one piece takes in **inches**, and **how many pieces fit across the cloth width**.
+- The cloth's purchase photo becomes the photo of its new codes — nothing to add. (Only a
+  roll bought without a photo offers a photo box.)
 
 The app works out the cloth used by itself (pieces ÷ across-the-width, times inches per
 piece) and shows **how much will be left on the roll** — it refuses an entry that needs

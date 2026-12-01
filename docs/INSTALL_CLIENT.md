@@ -357,7 +357,7 @@ Nobody at the office has to do anything.
                                                             |
                       office PC notices within a minute  <--+
                                                             |
-                      waits until nobody has worked for 3 minutes
+                      installs straight away (an optional wait can be set)
                                                             |
                       backs up the database, swaps version, health-checks
                                                             |
@@ -365,11 +365,12 @@ Nobody at the office has to do anything.
 ```
 
 - A push reaches the office in **6–10 minutes** — nearly all of it CI.
-- It waits for a quiet moment so nobody loses a half-typed form. Screens that refresh on a
-  timer (dashboard, stock) don't count as somebody working, so a browser left open on a
-  desk can't hold updates off.
+- It installs as soon as it is found; the app restarts for a few seconds (a half-typed
+  form may need typing again). An admin can set a quiet-time wait in System Health.
+- GitHub limits how often a PC may ask about releases; the app asks at most once a minute
+  and has a fallback, so a busy internet connection can't hold updates off.
 - If a new version fails to start, it **rolls back automatically**, database included.
-- **Admin → System Health** can switch automatic updates off or change the 3-minute wait.
+- **Admin → System Health** can switch automatic updates off or set a quiet-time wait.
   An admin can also press **Update now** at any time.
 
 ---
@@ -430,7 +431,8 @@ restarts) and `C:\bharti\logs\app.log` (the app itself).
 | Works in the office, not outside | Tailscale off on that phone, or not running on the PC: `tailscale status`, `tailscale serve status`. |
 | Worked yesterday, dead this morning | The PC slept or was switched off. Re-do 2.1. |
 | Updates never arrive | Is the release on the feed (1.1)? Is auto-update off in System Health? Then `supervisor.log`. |
-| An update is "waiting" | Somebody is working. It applies at the first 3-minute quiet gap, or press **Update now**. |
+| An update is "waiting" | A quiet-time wait is set in System Health (default is none), or press **Update now**. |
+| Stuck on v1.0.30 or older | Those versions wait for 3 quiet minutes and could be starved by GitHub's limit. Update once by hand (section 9); from v1.0.31 on, updates install by themselves within minutes. |
 | System Health shows a failure | **Stop entering data.** Take a manual backup, then call the developer. |
 | Disk filling up | Safe to delete: `C:\bharti\tmp`, release folders beyond the newest 3, old `data\backups`. **Never** `data\app.db`. |
 
