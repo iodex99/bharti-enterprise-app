@@ -14,6 +14,14 @@ html {
   /* ADR-055: everything a size bigger (18px base) for older eyes; Tailwind sizes are
      rem, so text, buttons and spacing all grow together */
   font-size: 112.5%;
+  /* nothing may make the page wider than the phone: a too-wide line makes the phone
+     zoom out and lets the page slide sideways — confusing, and taps land off target.
+     (body clips without becoming a scroller, so sticky headers still work) */
+  overflow-x: hidden;
+}
+
+body {
+  overflow-x: clip;
 }
 
 /* ADR-055: a window's main (full-width) button stays pinned at the bottom while its

@@ -5,6 +5,11 @@ commit messages; this file is the human-curated history.
 
 ## Unreleased
 
+- 2026-12-01 — **Pages never slide sideways on a phone.** The checking result line
+  (passed / rejected / rework) refused to wrap, so with bigger text a phone page grew wider
+  than the screen: the phone zoomed out, the page could be dragged sideways and taps landed
+  off target. It wraps now, and the page as a whole can no longer get wider than the
+  screen (`html { overflow-x: hidden }`, `body { overflow-x: clip }`). ADR-055.
 - 2026-12-01 — **The main button of every window stays in sight.** With bigger text some
   windows are taller than a phone screen; their Save/Issue/Pack button is now pinned to the
   bottom while the form scrolls under it, and a not-yet-ready main button is solid light

@@ -239,7 +239,8 @@ export default function CheckingPage() {
           key: 'progress',
           header: 'Passed / Rejected',
           render: (r) => (
-            <span className="space-x-1 whitespace-nowrap">
+            // wraps on a narrow phone card rather than pushing the page wider than the screen
+            <span className="inline-flex flex-wrap items-center justify-end gap-1">
               <Badge tone="green">{formatPieces(r.passedPcs)}</Badge>
               <Badge tone="red">{formatPieces(r.rejectedPcs + r.missingPcs)}</Badge>
               {r.sentBackPcs > 0 && (
