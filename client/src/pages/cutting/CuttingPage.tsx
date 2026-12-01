@@ -687,6 +687,30 @@ function PlanModal({
           </div>
         )}
 
+        {/* what the user has to do for THIS roll: fill everything in, or just the pieces */}
+        {!batch && lotKey && !fixedLoading && (
+          <p
+            role="status"
+            className={clsx(
+              'rounded-xl px-3 py-2.5 text-sm',
+              fixedCode ? 'bg-emerald-50 text-emerald-900' : 'bg-amber-50 text-amber-900',
+            )}
+          >
+            {fixedCode ? (
+              <>
+                <strong>Cut before as code {fixedCode}.</strong> Size, cloth per piece and pieces
+                across are filled in from the last cutting — just enter the pieces cut.
+              </>
+            ) : (
+              <>
+                <strong>First cutting of this cloth.</strong> Type its code number, then for each
+                size the pieces cut, cloth per piece and pieces across the width. They are
+                remembered for the next cutting of this roll.
+              </>
+            )}
+          </p>
+        )}
+
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Field
             label="Code number"
@@ -741,12 +765,6 @@ function PlanModal({
           <p className="mb-2 text-sm font-medium text-gray-700">
             Sizes cut{code.trim() ? ` — each becomes ${code.trim().toUpperCase()}-SIZE` : ''}
           </p>
-          {!batch && (fixed?.lines.length ?? 0) > 0 && (
-            <p className="mb-2 text-xs text-gray-500">
-              Sizes, cloth per piece and pieces across are filled in from the last cutting of this
-              cloth — just enter the pieces.
-            </p>
-          )}
           <div className="space-y-3">
             {lines.map((line, i) => (
               <div key={`${linesRev}-${i}`} className="rounded-xl border border-gray-200 p-3">

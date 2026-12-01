@@ -60,6 +60,8 @@ Material** (by color and vendor, with its width).
 **Production → Cutting → + New cutting.** The screen opens on **photos of every roll of
 cloth in stock** — the photo taken at purchase, with its colour, how much is left and how
 wide it is. **Tap the roll you are cutting.** A roll that is used up no longer appears.
+A banner then tells you which case it is — *first cutting* (fill everything in) or *cut
+before* (just the pieces).
 
 - **First time this roll is cut:** type its **CODE NUMBER** once — every size you cut
   becomes code + size (e.g. `315-HR`), the **size-code** the goods carry from here on.

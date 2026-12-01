@@ -5,6 +5,9 @@ commit messages; this file is the human-curated history.
 
 ## Unreleased
 
+- 2026-12-01 — New cutting: after tapping a roll, a banner says what to do — *Cut before as
+  code X* (sizes, cloth per piece, pieces across filled in; enter the pieces) or *First
+  cutting of this cloth* (type the code and every size's details). ADR-051.
 - 2026-12-01 — **Cutting starts from the cloth photos; a cut roll keeps its code and its
   sizes; receiving goods needs no photo.** + New cutting opens on photo tiles of every
   roll still in stock (the purchase photo, colour, length left, width; used-up rolls drop

@@ -44,6 +44,7 @@ test('full cutting flow: purchase cloth, cut with a typed code, edit, delete', a
     .getByRole('button', { name: new RegExp(`^${color} ·`) })
     .last()
     .click();
+  await expect(dialog.getByRole('status')).toContainText('First cutting of this cloth');
   await dialog.getByLabel('Size').selectOption({ label: 'HR' });
   await dialog.getByLabel('Code number').fill(code);
   await dialog.getByRole('textbox', { name: 'Dozens' }).fill('10'); // 120 pcs
@@ -84,6 +85,7 @@ test('full cutting flow: purchase cloth, cut with a typed code, edit, delete', a
   await rollTile.click();
   await expect(again.getByLabel('Code number')).toHaveText(new RegExp(code));
   await expect(again.getByRole('textbox', { name: 'Code number' })).toHaveCount(0);
+  await expect(again.getByRole('status')).toContainText(`Cut before as code ${code}`);
   // …and how it was cut is remembered: size, cloth per piece, pieces across
   await expect(again.getByLabel('Size')).toHaveValue(/\d+/);
   await expect(again.getByLabel('Cloth per piece 1')).toHaveValue('10');
