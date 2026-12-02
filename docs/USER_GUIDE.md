@@ -26,8 +26,8 @@ screen.
 |---|---|
 | 🧾 **Cloth Bought** | Purchases — cloth coming in |
 | ✂️ **Cutting** | Cutting cloth into pieces; the code is given here |
-| 🧵 **Contractor Work** | Job work — giving pieces to contractors and taking them back |
-| 🔍 **Checking & Packing** | Checking returned goods, then packing |
+| 📒 **Work Register** | Everything after cutting: give out, back, defects, OK, packed |
+| 🧵 **Job Records** / 🔍 **Checking Records** | The detail behind the register (corrections, history) |
 | 🚚 **Goods Sent Out** | Dispatches (Admin) |
 | 💰 **Payments Due** | Pending dues — who we have to pay |
 | 📦 **Stock** | Inventory at every stage |
@@ -115,7 +115,62 @@ given to a contractor, the entry can be **edited** (the batch number stays the s
 **deleted** (the cloth goes back onto the roll). After that, only the Admin can void it.
 The cut pieces appear in **Inventory → Cut Cloth** under their size-code.
 
-### 3. Contractor Work (job work)
+### 3. The Work Register — everything after cutting, in one sheet
+**Work Register** (menu, Home, or the 📒 tab at the bottom of a phone) is where all the
+daily work after cutting is written down — like a paper register, but it adds up by itself.
+
+**One box per job**: a contractor + a code + a colour (for example *Rafiq · 315 Maroon*).
+Inside the box, one line per size, each with five numbers:
+
+| Given | Back | Defects | OK | Packed |
+|---|---|---|---|---|
+| pieces given to the contractor | stitched pieces that came back | pieces the checker found wrong | pieces that passed checking | pieces packed |
+
+At the top of each box it says what is still open — **🧵 with the contractor**, **🔍 to
+check**, **📦 to pack**. When everything given has come back, been checked and been packed,
+**the box turns green ✅ All done**. Finished boxes leave the "Needs work" list (tap **✅
+Done** to see them) and drop off the register about 45 days after their last entry — they
+stay in the records for good.
+
+**Giving goods out:** cut goods appear at the top under **✂️ Cut and ready to give out**.
+Tap **Give to a contractor**, pick the contractor (their usual rate is filled in), tap
+**✓ Give all** or type how many of each size, and save — a new box appears.
+To give more of the same code later, use **⋯ More → Give more** on the box.
+
+**Writing numbers in — on a phone:** tap a number tile. The tile for the next step is lit
+in yellow. A window opens asking a plain question (*How many came back now?*), with the
+number pad: digits are dozens, **+ pieces** adds loose pieces (so `4`, `+ pieces`, `6` =
+4 dozen 6 pieces). **✓ All of it** fills in everything that is waiting in one tap.
+
+**Writing numbers in — on a laptop:** it is a spreadsheet. Click a cell and type the
+**new total**: `10` = 10 dozen, `10-6` = 10 dozen 6 pieces, `0-8` = 8 pieces. **Enter**
+saves and moves down, **Esc** cancels, arrow keys move. The bar above the sheet shows the
+selected cell and a **✓ Fill in all** button (or press **+**). Clicking a cell never saves
+anything by itself.
+
+**What each number does:**
+- **Back** — if more comes back than the contractor had, the app asks why first.
+  Cloth that came back *without* stitching: **⋯ More → Cloth came back without stitching**.
+- **Defects** — always asks *what was wrong* (stitching, elastic, colour, damaged, missing,
+  other). Defective pieces **go back to the same contractor to fix** and are not paid until
+  they come back fixed; **missing** pieces are cut from the contractor's pay. The box shows
+  them as "with the contractor" again until they return.
+- **OK** and **Defects** together are the checking. **Packed** puts goods into finished stock.
+- **Who checked / packed** is filled in with whoever checked that box last (on a laptop
+  it's the *Checked / packed by* box; on a phone it's in the window). Their pay per dozen
+  is worked out as before.
+- **Given** can be changed until anything comes back; the **rate** any time (tap the
+  ₹/dz on a phone).
+- A number can only go **up** in the register. To correct a mistake, the Admin uses
+  **⋯ More → Full details** (the job's record) — that is where corrections and voids live.
+
+**The date:** every entry gets the date shown at the top (today). To write up an earlier
+day, change it there — the bar turns yellow so nobody backdates by accident.
+
+The older detailed screens are still there under **Look up → Job Records** and
+**Checking Records** (history, corrections, bundles kept aside, opening stock).
+
+### 3a. Job Records (the detail behind the register)
 **Production → Job Work → + Issue goods.** Pick the contractor; add lines by **code,
 color and size** from cut stock. The **cost per dozen is set here** — the contractor's
 usual rate fills in automatically and can be changed per line. The system refuses to
@@ -234,7 +289,7 @@ was recorded, so nothing moves again.
 ## On a phone
 
 The app is built for phones first. The **bar at the bottom** takes you to Home,
-Contractors, Checking and Payments in one tap; everything else is under **Menu**. Every
+Cutting, the Work Register and Payments in one tap; everything else is under **Menu**. Every
 list turns into **one card per row** — tap a card to open it; its buttons sit underneath.
 Empty lines are left off the card (a job with nothing received yet doesn't show a
 "Received —" line). Buttons and

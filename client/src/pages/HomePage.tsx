@@ -117,21 +117,20 @@ export default function HomePage() {
       hint: kpis.rawLen > 0 ? `${formatLen(kpis.rawLen)} of cloth to cut` : 'No cloth in stock',
     },
     {
-      to: '/jobs',
-      icon: '🧵',
-      label: 'Contractor Work',
+      // everything after cutting: give out, back, defects, OK, packed (ADR-056)
+      to: '/register',
+      icon: '📒',
+      label: 'Work Register',
       hint:
         kpis.pendingReceiptsPcs > 0
           ? `${formatPieces(kpis.pendingReceiptsPcs)} with contractors`
-          : 'Give pieces to stitch',
-      note: kpis.delayedJobs > 0 ? `${kpis.delayedJobs} late` : undefined,
-    },
-    {
-      to: '/checking',
-      icon: '🔍',
-      label: 'Checking & Packing',
-      hint: toCheck > 0 ? 'Goods are waiting' : 'Nothing waiting',
-      note: toCheck > 0 ? `${formatPieces(toCheck)} to do` : undefined,
+          : 'Give out, back, check, pack',
+      note:
+        toCheck > 0
+          ? `${formatPieces(toCheck)} to check / pack`
+          : kpis.delayedJobs > 0
+            ? `${kpis.delayedJobs} late`
+            : undefined,
     },
     {
       to: '/dispatches',

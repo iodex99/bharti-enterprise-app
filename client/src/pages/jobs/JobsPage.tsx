@@ -87,7 +87,10 @@ export default function JobsPage() {
   const isAdmin = user?.role === 'admin';
   const queryClient = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
-  const [detailFor, setDetailFor] = useState<number | null>(null);
+  // ?open=<id> (from a Work Register box) opens that job's details straight away
+  const [detailFor, setDetailFor] = useState<number | null>(
+    () => Number(new URLSearchParams(window.location.search).get('open')) || null,
+  );
   const [voidFor, setVoidFor] = useState<JobCard | null>(null);
   const [editFor, setEditFor] = useState<JobCard | null>(null);
   const [deleteFor, setDeleteFor] = useState<JobCard | null>(null);

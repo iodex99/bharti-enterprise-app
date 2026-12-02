@@ -80,6 +80,22 @@ the resize/re-encode runs on OffscreenCanvas instead of sharp.
 | /api/contractors/payments | A O — refused (400) if that contractor has no job work in this office (ADR-039) | PUT /:id (A) `{paymentDate, amountPaise, mode, reference, notes}` | A |
 | /api/staff/payments | A O — refused (400) if that person has not checked or packed in this office (ADR-039) | PUT /:id (A) | A |
 
+### Work Register — /api/sheet (ADR-056)
+
+Every cell is saved by its **new total**; the server records only the difference inside
+ONE transaction through the existing job / checking / packing services (so a repeated
+save is a no-op, and any failure saves nothing). A total can only go up (409 otherwise).
+
+| Method & path | Body | Notes |
+|---|---|---|
+| GET /api/sheet | — | `{boxes, ready}` for the active office. A box = a job card (contractor + code + color) or a go-live CHECKING/PACKING opening lot; per size line: givenPcs, backPcs, defectPcs (rework + missing, with `defectsByReason`), okPcs, packedPcs, withContractorPcs, toCheckPcs, toPackPcs, keptAsidePcs, done. `ready` = CUT stock grouped code+color → sizes. Finished boxes are listed until 45 days after their last entry. |
+| POST /api/sheet/back | `{date, jobCardLineId, targetPcs, returnType?, discrepancyReason?}` (A O) | creates a receipt for the difference; more than owed → **422 `{needReason:true, extraPcs}`** until a reason is sent; `unstitched_return` capped at what is owed |
+| POST /api/sheet/check | `{date, source, staffId, kind:'ok'\|'defect', targetPcs, reason?}` (A O) | `source` = `job:<lineId>` / `opening:<id>`; defects need a reason ('missing' included). Uses goods the checker already holds, then the received pool (a new check issue at the checker's usual rate), then other checkers' open issues |
+| POST /api/sheet/pack | `{date, source, staffId, targetPcs}` (A O) | packer's own open hand-overs → the checked pool (new pack issue) → bundles kept aside → other packers' open hand-overs |
+| POST /api/sheet/line | `{jobCardLineId, givenPcs?, ratePaisePerDozen?}` (A O) | Given only before any receipt (409 "use Give more"); rate any time |
+
+Giving out still uses `POST /api/jobs`; closing a job `POST /api/jobs/:id/close` (A).
+
 ### Discrepancies (review workflow)
 | Method | Path | Roles | Notes |
 |---|---|---|---|

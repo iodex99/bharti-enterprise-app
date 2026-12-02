@@ -5,6 +5,17 @@ commit messages; this file is the human-curated history.
 
 ## Unreleased
 
+- 2026-12-02 — **Work Register: everything after cutting in one sheet.** Cut goods wait
+  under "Cut and ready to give out"; giving them to a contractor makes a box (contractor
+  + code + colour) with a line per size and the running totals Given · Back · Defects ·
+  OK · Packed. The box turns green when everything has come back, been checked and
+  packed. Laptop: a spreadsheet — type the new total (`10`, `10-6`), Enter saves; "Fill
+  in all" in the bar above. Phone: big tiles per size and a number pad with "+ pieces".
+  Defects ask what was wrong and go back to the contractor; more back than given asks
+  why; checker/packer pre-filled. Each save sends the new total, so a double tap counts
+  nothing twice. Job Records / Checking Records remain for detail and corrections.
+  Menu: Work Register replaces Contractor Work and Checking & Packing; phone bar: Home ·
+  Cutting · Register · Payments · Menu; alerts open the register. ADR-056.
 - 2026-12-01 — **Pages never slide sideways on a phone.** The checking result line
   (passed / rejected / rework) refused to wrap, so with bigger text a phone page grew wider
   than the screen: the phone zoomed out, the page could be dragged sideways and taps landed

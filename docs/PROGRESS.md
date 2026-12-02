@@ -161,6 +161,10 @@ restart check and watching one real push land (go-live checklist items 3 and 14)
   under Pending Dues; phone bottom bar, 44px targets, status chips, folded filters,
   in-app photo viewer.
 
+**v1.0.37 (2026-12-02, ADR-056):** the Work Register — give out, back, defects, OK and
+packed in one Excel-style sheet (laptop) / big-tile boxes (phone); a box turns green when
+done. No schema change.
+
 **v1.0.33 (2026-12-01, ADR-055):** made for older, non-technical users — big-button
 Home, plain names everywhere, everything a size bigger, labelled Close, cleaner phone
 cards.

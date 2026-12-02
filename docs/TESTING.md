@@ -65,6 +65,16 @@ rate-limited API → web-redirect fallback finds the release; ten polls reach Gi
 offline → no banner. `auto-update-idle.test.ts`: wait defaults to 0, old key retired.
 Receipts without a photo are accepted (ADR-052; jobs/full-chain specs no longer upload).
 
+**Work Register (`server/tests/integration/sheet.test.ts`, `e2e/register.spec.ts`):**
+ready-to-give, one box per job, Given editable only before receipts, repeated totals are
+no-ops, totals never go down, excess asks a reason (422), defects need a reason and go
+back to the contractor (pay deductions), checker attribution when another checker holds
+goods, packing through bundles, green only after rework returns + checking + packing,
+opening CHECKING/PACKING lots, failed cells save nothing, reconciliation green. Browser:
+the whole journey on laptop (typing totals, reason dialog, Fill in all) and phone (tiles +
+number pad), and a double-click on a cell records nothing. `units.test.ts` covers the
+register typing (`10`, `10-6`, `8pc`; dots refused).
+
 **Photos (`e2e/photo-camera.spec.ts`):** on a phone, Take photo opens the chooser with
 `capture=environment` and From gallery without it (mobile project only); a purchase
 saved with a photo shows it in the list, and tapping it opens the full-screen viewer,

@@ -282,6 +282,26 @@ One line per locked decision; expand only when the reasoning is non-obvious.
 - **ADR-052** **Receiving goods needs no photo** (supersedes ADR-032). The code's photo —
   the cloth photo from the purchase — identifies returned goods on the receive form and
   in checking; `imagePath` on receipts is optional and old receipt photos are kept.
+- **ADR-056** **The Work Register: everything after cutting in one Excel-style sheet**
+  (owner, 2026-12-02). Purchase and cutting stay as they are; giving out, receiving,
+  checking and packing are entered in ONE register. One box = one job card (contractor +
+  code + color, owner's choice), one line per size, running totals Given · Back · Defects ·
+  OK · Packed; the box turns green when with-contractor, to-check and to-pack are all zero
+  (owner's choice: green only after packing). Checker/packer still recorded (pre-filled
+  with the box's last checker; packer = checker) so staff pay keeps working. Quantities
+  typed register-style: `10` = 10 dz, `10-6` = 10 dz 6 pc, `8pc`; a dot is refused
+  (2.5 could mean ½ dz or 5 pc) — `parseQtyText` in shared/units.ts; phones get a number
+  pad with a "+ pieces" key (no dash on phone keyboards). Each cell sends the NEW TOTAL
+  and the server records the difference (idempotent: a double tap or retry is a no-op;
+  totals only go up — corrections stay with the Admin on the detailed records). No new
+  tables or ledger rules: sheet.service composes createReceipt / createCheckIssue +
+  recordCheckResult / createPackIssue + recordPackResult / editJobCard inside one
+  transaction, so FIFO, rework-to-contractor (ADR-046), missing deductions, staff pay
+  snapshots and traceability are unchanged. Go-live CHECKING/PACKING opening lots get a
+  box each. Laptop = spreadsheet (arrows/Enter/Esc; the "fill in all" button lives in a
+  bar above the sheet, never in a cell, so a click or double-click can't record anything);
+  phone = one card per box with five big tiles per size. Job Records / Checking Records
+  stay as the detail screens (corrections, bundles, history).
 - **ADR-055** **Made for older, non-technical users** (owner, 2026-12-01: "the users are
   old and don't have a great sense of technology"). Home is a grid of big task buttons in
   the order goods move (Cloth Bought → Cutting → Contractor Work → Checking & Packing →

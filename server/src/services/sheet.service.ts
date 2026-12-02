@@ -1,0 +1,1137 @@
+import {
+  formatPieces,
+  type SheetBackInput,
+  type SheetCheckInput,
+  type SheetLineInput,
+  type SheetPackInput,
+} from '@shared';
+import type { Db } from '../db/connection';
+import type { Office } from './offices.service';
+import type { ServiceResult } from './purchases.service';
+import { createReceipt, editJobCard } from './jobs.service';
+import { createCheckIssue, recordCheckResult, staffUsable } from './checking.service';
+import { createPackIssue, recordPackResult } from './packing.service';
+
+/**
+ * The Work Register (ADR-056) — the "Excel" view of everything after cutting.
+ *
+ * ONE BOX = one job card (contractor + code + color). ONE LINE = one size of it.
+ * Cells, all running totals:
+ *   Given    pieces handed to the contractor (job_card_lines.qty_issued_pcs)
+ *   Back     stitched pieces returned (receipts) — rework returns included
+ *   Defects  pieces the checker rejected (rework, back to the contractor) + missing
+ *   OK       pieces that passed checking
+ *   Packed   pieces packed into finished goods
+ * and what is still open on the line:
+ *   with contractor = given + sent back for rework − back − returned unstitched − written off
+ *   to check        = back − OK − defects
+ *   to pack         = OK − packed − lost at packing     (pieces kept aside as a bundle count
+ *                                                       here: they are not packed yet)
+ * A line is DONE (green) when all three are zero; a box is done when all its lines are.
+ *
+ * Writing a cell never invents new rules: it calls the same job / checking / packing
+ * services the detailed screens use, inside ONE transaction, so stock, contractor pay
+ * (ADR-046), checker/packer pay and traceability behave exactly as before. A cell sends
+ * the NEW TOTAL; only the difference is recorded, so repeating a save does nothing.
+ *
+ * Go-live opening stock that was waiting for checking or packing has no contractor; each
+ * such lot is a box of its own ("Opening stock") with the same OK / Defects / Packed cells.
+ */
+
+export type SheetLine = {
+  /** 'job:<job_card_line id>' or 'opening:<opening_balances id>' */
+  source: string;
+  jobCardLineId: number | null;
+  sizeId: number;
+  sizeCode: string;
+  ratePaisePerDozen: number | null;
+  givenPcs: number | null;
+  backPcs: number;
+  unstitchedPcs: number;
+  writtenOffPcs: number;
+  defectPcs: number;
+  reworkPcs: number;
+  missingPcs: number;
+  /** reason → pieces, for the Defects cell's explanation */
+  defectsByReason: Record<string, number>;
+  okPcs: number;
+  packedPcs: number;
+  packLostPcs: number;
+  keptAsidePcs: number;
+  withContractorPcs: number;
+  toCheckPcs: number;
+  toPackPcs: number;
+  done: boolean;
+};
+
+export type SheetBox = {
+  /** 'job:<job_card id>' or 'opening:<opening_balances id>' */
+  key: string;
+  jobCardId: number | null;
+  docNo: string;
+  date: string;
+  contractorId: number | null;
+  contractorName: string | null;
+  modelId: number;
+  modelCode: string;
+  imagePath: string | null;
+  colorId: number;
+  colorName: string;
+  /** job card status (open / partially_received / completed / closed_with_discrepancy) */
+  status: string;
+  /** goods have come back, so Given is fixed history */
+  started: boolean;
+  closed: boolean;
+  lines: SheetLine[];
+  withContractorPcs: number;
+  toCheckPcs: number;
+  toPackPcs: number;
+  done: boolean;
+  /** who checked this box's goods last — the pre-filled checker and packer */
+  lastStaffId: number | null;
+  lastStaffName: string | null;
+};
+
+export type ReadyToGive = {
+  modelId: number;
+  modelCode: string;
+  imagePath: string | null;
+  colorId: number;
+  colorName: string;
+  sizes: Array<{ sizeId: number; sizeCode: string; availablePcs: number }>;
+};
+
+/**
+ * A finished box stays on the register this many days after the last entry was MADE on it
+ * (when it was typed in, not its business date — registers are often written up late),
+ * then leaves; it stays in the job and checking records for good.
+ */
+const DONE_DAYS_SHOWN = 45;
+
+type Totals = {
+  back: number;
+  unstitched: number;
+  writtenOff: number;
+  ok: number;
+  rejected: number;
+  missing: number;
+  packed: number;
+  packLost: number;
+  keptAside: number;
+  reasons: Record<string, number>;
+  lastCheckIssueId: number;
+  lastStaffId: number | null;
+  lastStaffName: string | null;
+};
+
+const emptyTotals = (): Totals => ({
+  back: 0,
+  unstitched: 0,
+  writtenOff: 0,
+  ok: 0,
+  rejected: 0,
+  missing: 0,
+  packed: 0,
+  packLost: 0,
+  keptAside: 0,
+  reasons: {},
+  lastCheckIssueId: 0,
+  lastStaffId: null,
+  lastStaffName: null,
+});
+
+/**
+ * Every check issue tagged with the register line its goods came from. A check issue is
+ * directed at ONE received batch (one allocation), so the tag is exact.
+ */
+const CHECK_SRC = `
+  SELECT ci.id AS ciId, ci.staff_id AS staffId,
+         CASE a.checking_lot_type
+           WHEN 'receipt_line' THEN 'job:' || rl.job_card_line_id
+           ELSE 'opening:' || a.checking_lot_id END AS src
+  FROM check_issues ci
+  JOIN check_allocations a ON a.check_issue_id = ci.id
+  LEFT JOIN job_receipt_lines rl
+    ON a.checking_lot_type = 'receipt_line' AND rl.id = a.checking_lot_id
+  WHERE ci.office_id = ? AND ci.voided_at IS NULL`;
+
+/** Every packing allocation tagged with its register line (through its check issue). */
+const PACK_SRC = `
+  SELECT pa.pack_issue_id AS piId, pa.qty_pcs AS aq,
+         CASE pa.packing_lot_type
+           WHEN 'check_issue' THEN cs.src
+           ELSE 'opening:' || pa.packing_lot_id END AS src
+  FROM pack_allocations pa
+  LEFT JOIN check_src cs ON pa.packing_lot_type = 'check_issue' AND cs.ciId = pa.packing_lot_id`;
+
+function totalsBySource(db: Db, officeId: number): Map<string, Totals> {
+  const map = new Map<string, Totals>();
+  const t = (src: string): Totals => {
+    let x = map.get(src);
+    if (!x) {
+      x = emptyTotals();
+      map.set(src, x);
+    }
+    return x;
+  };
+
+  for (const r of db
+    .prepare(
+      `SELECT rl.job_card_line_id AS lineId,
+              SUM(CASE WHEN rl.return_type = 'stitched' THEN rl.qty_pcs ELSE 0 END) AS back,
+              SUM(CASE WHEN rl.return_type = 'unstitched_return' THEN rl.qty_pcs ELSE 0 END) AS unstitched
+       FROM job_receipt_lines rl
+       JOIN job_receipts r ON r.id = rl.job_receipt_id AND r.voided_at IS NULL
+       JOIN job_cards j ON j.id = r.job_card_id AND j.office_id = ? AND j.voided_at IS NULL
+       GROUP BY rl.job_card_line_id`,
+    )
+    .all(officeId) as Array<{ lineId: number; back: number; unstitched: number }>) {
+    const x = t(`job:${r.lineId}`);
+    x.back = r.back;
+    x.unstitched = r.unstitched;
+  }
+
+  for (const r of db
+    .prepare(
+      `SELECT lot_id AS lineId, SUM(-qty) AS q FROM stock_ledger
+       WHERE office_id = ? AND ref_type = 'job_shortage' AND lot_type = 'job_line'
+       GROUP BY lot_id`,
+    )
+    .all(officeId) as Array<{ lineId: number; q: number }>) {
+    t(`job:${r.lineId}`).writtenOff = r.q;
+  }
+
+  for (const r of db
+    .prepare(
+      `WITH check_src AS (${CHECK_SRC})
+       SELECT cs.src, SUM(cr.qty_passed) AS ok, SUM(cr.qty_rejected) AS rejected,
+              SUM(cr.qty_missing) AS missing
+       FROM check_results cr JOIN check_src cs ON cs.ciId = cr.check_issue_id
+       GROUP BY cs.src`,
+    )
+    .all(officeId) as Array<{ src: string; ok: number; rejected: number; missing: number }>) {
+    const x = t(r.src);
+    x.ok = r.ok;
+    x.rejected = r.rejected;
+    x.missing = r.missing;
+    if (r.missing > 0) x.reasons.missing = r.missing;
+  }
+
+  for (const r of db
+    .prepare(
+      `WITH check_src AS (${CHECK_SRC})
+       SELECT cs.src, rr.reason, SUM(rr.qty_pcs) AS q
+       FROM check_result_rejections rr
+       JOIN check_results cr ON cr.id = rr.check_result_id
+       JOIN check_src cs ON cs.ciId = cr.check_issue_id
+       GROUP BY cs.src, rr.reason`,
+    )
+    .all(officeId) as Array<{ src: string; reason: string; q: number }>) {
+    t(r.src).reasons[r.reason] = r.q;
+  }
+
+  // the latest checker of each line — pre-filled as checker AND packer next time
+  for (const r of db
+    .prepare(
+      `WITH check_src AS (${CHECK_SRC})
+       SELECT cs.src, cs.ciId, cs.staffId, s.name
+       FROM check_src cs JOIN staff s ON s.id = cs.staffId`,
+    )
+    .all(officeId) as Array<{ src: string; ciId: number; staffId: number; name: string }>) {
+    const x = t(r.src);
+    if (r.ciId > x.lastCheckIssueId) {
+      x.lastCheckIssueId = r.ciId;
+      x.lastStaffId = r.staffId;
+      x.lastStaffName = r.name;
+    }
+  }
+
+  // packed / lost at packing, attributed through the allocation (one per pack issue in
+  // practice; the share keeps it exact if there were ever several)
+  const packedRaw = new Map<string, { packed: number; lost: number }>();
+  for (const r of db
+    .prepare(
+      `WITH check_src AS (${CHECK_SRC}), pack_src AS (${PACK_SRC})
+       SELECT ps.src, pr.qty_packed AS packed, pr.qty_short AS lost, ps.aq, p.qty_pcs AS pq
+       FROM pack_results pr
+       JOIN pack_issues p ON p.id = pr.pack_issue_id AND p.voided_at IS NULL AND p.office_id = ?
+       JOIN pack_src ps ON ps.piId = p.id
+       WHERE ps.src IS NOT NULL`,
+    )
+    .all(officeId, officeId) as Array<{
+    src: string;
+    packed: number;
+    lost: number;
+    aq: number;
+    pq: number;
+  }>) {
+    const acc = packedRaw.get(r.src) ?? { packed: 0, lost: 0 };
+    acc.packed += (r.packed * r.aq) / r.pq;
+    acc.lost += (r.lost * r.aq) / r.pq;
+    packedRaw.set(r.src, acc);
+  }
+  for (const [src, v] of packedRaw) {
+    const x = t(src);
+    x.packed = Math.round(v.packed);
+    x.packLost = Math.round(v.lost);
+  }
+
+  // pieces kept aside in a labelled bundle (still to be packed)
+  for (const r of db
+    .prepare(
+      `WITH check_src AS (${CHECK_SRC}), pack_src AS (${PACK_SRC})
+       SELECT ps.src, SUM(
+                (SELECT COALESCE(SUM(sl.qty),0) FROM stock_ledger sl
+                 WHERE sl.stage = 'PACKING' AND sl.lot_type = 'pack_issue' AND sl.lot_id = p.id)
+                * ps.aq * 1.0 / p.qty_pcs) AS q
+       FROM pack_issues p JOIN pack_src ps ON ps.piId = p.id
+       WHERE p.kind = 'bundle' AND p.voided_at IS NULL AND p.office_id = ? AND ps.src IS NOT NULL
+       GROUP BY ps.src`,
+    )
+    .all(officeId, officeId) as Array<{ src: string; q: number }>) {
+    t(r.src).keptAside = Math.round(r.q);
+  }
+  return map;
+}
+
+function finishLine(
+  base: Pick<
+    SheetLine,
+    'source' | 'jobCardLineId' | 'sizeId' | 'sizeCode' | 'ratePaisePerDozen' | 'givenPcs'
+  >,
+  x: Totals,
+  /** opening stock: pieces that were waiting at go-live at this stage */
+  opening?: { stage: 'CHECKING' | 'PACKING'; qty: number },
+): SheetLine {
+  const defectPcs = x.rejected + x.missing;
+  let back = x.back;
+  let ok = x.ok;
+  if (opening?.stage === 'CHECKING') back = opening.qty;
+  if (opening?.stage === 'PACKING') ok = opening.qty;
+  const withContractorPcs =
+    base.givenPcs == null
+      ? 0
+      : Math.max(0, base.givenPcs + x.rejected - x.back - x.unstitched - x.writtenOff);
+  const toCheckPcs = opening?.stage === 'PACKING' ? 0 : Math.max(0, back - x.ok - defectPcs);
+  const toPackPcs = Math.max(0, ok - x.packed - x.packLost);
+  return {
+    ...base,
+    backPcs: back,
+    unstitchedPcs: x.unstitched,
+    writtenOffPcs: x.writtenOff,
+    defectPcs,
+    reworkPcs: x.rejected,
+    missingPcs: x.missing,
+    defectsByReason: x.reasons,
+    okPcs: ok,
+    packedPcs: x.packed,
+    packLostPcs: x.packLost,
+    keptAsidePcs: x.keptAside,
+    withContractorPcs,
+    toCheckPcs,
+    toPackPcs,
+    done: withContractorPcs === 0 && toCheckPcs === 0 && toPackPcs === 0,
+  };
+}
+
+function boxTotals(
+  lines: SheetLine[],
+): Pick<SheetBox, 'withContractorPcs' | 'toCheckPcs' | 'toPackPcs' | 'done'> {
+  return {
+    withContractorPcs: lines.reduce((s, l) => s + l.withContractorPcs, 0),
+    toCheckPcs: lines.reduce((s, l) => s + l.toCheckPcs, 0),
+    toPackPcs: lines.reduce((s, l) => s + l.toPackPcs, 0),
+    done: lines.length > 0 && lines.every((l) => l.done),
+  };
+}
+
+/** The whole register for one office: open boxes first, then recently finished ones. */
+export function sheetBoxes(db: Db, officeId: number, nowIso: string): SheetBox[] {
+  const totals = totalsBySource(db, officeId);
+  const cards = db
+    .prepare(
+      `SELECT j.id, j.doc_no AS docNo, j.issue_date AS date, j.status, j.contractor_id AS contractorId,
+              ct.name AS contractorName, j.model_id AS modelId, m.code AS modelCode,
+              m.image_path AS imagePath, j.color_id AS colorId, c.name AS colorName,
+              (SELECT COUNT(*) FROM job_receipts r WHERE r.job_card_id = j.id AND r.voided_at IS NULL) AS receipts
+       FROM job_cards j
+       JOIN contractors ct ON ct.id = j.contractor_id
+       JOIN models m ON m.id = j.model_id
+       JOIN colors c ON c.id = j.color_id
+       WHERE j.office_id = ? AND j.voided_at IS NULL
+       ORDER BY j.issue_date DESC, j.id DESC`,
+    )
+    .all(officeId) as Array<{
+    id: number;
+    docNo: string;
+    date: string;
+    status: string;
+    contractorId: number;
+    contractorName: string;
+    modelId: number;
+    modelCode: string;
+    imagePath: string | null;
+    colorId: number;
+    colorName: string;
+    receipts: number;
+  }>;
+  const lineRows = db
+    .prepare(
+      `SELECT l.id, l.job_card_id AS cardId, l.size_id AS sizeId, s.code AS sizeCode,
+              l.qty_issued_pcs AS given, l.rate_paise_per_dozen AS rate
+       FROM job_card_lines l
+       JOIN job_cards j ON j.id = l.job_card_id AND j.office_id = ? AND j.voided_at IS NULL
+       JOIN sizes s ON s.id = l.size_id
+       ORDER BY s.sort_order, s.code`,
+    )
+    .all(officeId) as Array<{
+    id: number;
+    cardId: number;
+    sizeId: number;
+    sizeCode: string;
+    given: number;
+    rate: number;
+  }>;
+  const linesByCard = new Map<number, typeof lineRows>();
+  for (const l of lineRows) {
+    const list = linesByCard.get(l.cardId) ?? [];
+    list.push(l);
+    linesByCard.set(l.cardId, list);
+  }
+
+  const boxes: SheetBox[] = [];
+  for (const c of cards) {
+    const lines = (linesByCard.get(c.id) ?? []).map((l) =>
+      finishLine(
+        {
+          source: `job:${l.id}`,
+          jobCardLineId: l.id,
+          sizeId: l.sizeId,
+          sizeCode: l.sizeCode,
+          ratePaisePerDozen: l.rate,
+          givenPcs: l.given,
+        },
+        totals.get(`job:${l.id}`) ?? emptyTotals(),
+      ),
+    );
+    const last = lines
+      .map((l) => totals.get(l.source))
+      .filter((x): x is Totals => !!x && x.lastStaffId != null)
+      .sort((a, b) => b.lastCheckIssueId - a.lastCheckIssueId)[0];
+    boxes.push({
+      key: `job:${c.id}`,
+      jobCardId: c.id,
+      docNo: c.docNo,
+      date: c.date,
+      contractorId: c.contractorId,
+      contractorName: c.contractorName,
+      modelId: c.modelId,
+      modelCode: c.modelCode,
+      imagePath: c.imagePath,
+      colorId: c.colorId,
+      colorName: c.colorName,
+      status: c.status,
+      started: c.receipts > 0,
+      closed: c.status === 'closed_with_discrepancy',
+      lines,
+      ...boxTotals(lines),
+      lastStaffId: last?.lastStaffId ?? null,
+      lastStaffName: last?.lastStaffName ?? null,
+    });
+  }
+
+  // go-live opening stock waiting for checking or packing — one box per lot
+  const openings = db
+    .prepare(
+      `SELECT o.id, o.doc_no AS docNo, o.balance_date AS date, o.stage, o.qty, o.model_id AS modelId,
+              m.code AS modelCode, m.image_path AS imagePath, o.color_id AS colorId,
+              c.name AS colorName, o.size_id AS sizeId, s.code AS sizeCode
+       FROM opening_balances o
+       JOIN models m ON m.id = o.model_id
+       JOIN colors c ON c.id = o.color_id
+       JOIN sizes s ON s.id = o.size_id
+       WHERE o.office_id = ? AND o.voided_at IS NULL AND o.stage IN ('CHECKING', 'PACKING')
+       ORDER BY o.balance_date DESC, o.id DESC`,
+    )
+    .all(officeId) as Array<{
+    id: number;
+    docNo: string;
+    date: string;
+    stage: 'CHECKING' | 'PACKING';
+    qty: number;
+    modelId: number;
+    modelCode: string;
+    imagePath: string | null;
+    colorId: number;
+    colorName: string;
+    sizeId: number;
+    sizeCode: string;
+  }>;
+  for (const o of openings) {
+    const x = totals.get(`opening:${o.id}`) ?? emptyTotals();
+    const line = finishLine(
+      {
+        source: `opening:${o.id}`,
+        jobCardLineId: null,
+        sizeId: o.sizeId,
+        sizeCode: o.sizeCode,
+        ratePaisePerDozen: null,
+        givenPcs: null,
+      },
+      x,
+      { stage: o.stage, qty: o.qty },
+    );
+    boxes.push({
+      key: `opening:${o.id}`,
+      jobCardId: null,
+      docNo: o.docNo,
+      date: o.date,
+      contractorId: null,
+      contractorName: null,
+      modelId: o.modelId,
+      modelCode: o.modelCode,
+      imagePath: o.imagePath,
+      colorId: o.colorId,
+      colorName: o.colorName,
+      status: line.done ? 'completed' : 'open',
+      started: true,
+      closed: false,
+      lines: [line],
+      ...boxTotals([line]),
+      lastStaffId: x.lastStaffId,
+      lastStaffName: x.lastStaffName,
+    });
+  }
+
+  // finished boxes stay a while so people see them turn green, then leave the register
+  const cutoff = new Date(Date.parse(nowIso) - DONE_DAYS_SHOWN * 86_400_000).toISOString();
+  return boxes.filter((b) => !b.done || lastEntryAt(db, b) >= cutoff);
+}
+
+/** When the last entry on a box was typed in (UTC ISO). Asked for finished boxes only. */
+function lastEntryAt(db: Db, box: SheetBox): string {
+  const [kind, raw] = box.key.split(':');
+  const id = Number(raw);
+  // the received batches (job) or the opening lot (opening) the box's goods sit in
+  const lots =
+    kind === 'job'
+      ? `SELECT 'receipt_line' AS t, rl.id AS i FROM job_receipt_lines rl
+           JOIN job_card_lines l ON l.id = rl.job_card_line_id AND l.job_card_id = $id`
+      : `SELECT 'opening' AS t, $id AS i`;
+  const row = db
+    .prepare(
+      `WITH lots AS (${lots}),
+            cis AS (SELECT a.check_issue_id AS ci FROM check_allocations a
+                    JOIN lots ON lots.t = a.checking_lot_type AND lots.i = a.checking_lot_id)
+       SELECT MAX(d) AS d FROM (
+         SELECT created_at AS d FROM job_cards WHERE $kind = 'job' AND id = $id
+         UNION ALL SELECT created_at FROM opening_balances WHERE $kind = 'opening' AND id = $id
+         UNION ALL SELECT r.created_at FROM job_receipts r WHERE $kind = 'job' AND r.job_card_id = $id
+         UNION ALL SELECT cr.created_at FROM check_results cr JOIN cis ON cis.ci = cr.check_issue_id
+         UNION ALL SELECT pr.created_at FROM pack_results pr
+           JOIN pack_allocations pa ON pa.pack_issue_id = pr.pack_issue_id
+           WHERE (pa.packing_lot_type = 'check_issue' AND pa.packing_lot_id IN (SELECT ci FROM cis))
+              OR ($kind = 'opening' AND pa.packing_lot_type = 'opening' AND pa.packing_lot_id = $id))`,
+    )
+    .get({ id, kind }) as { d: string | null };
+  return row.d ?? '';
+}
+
+/** Cut pieces not yet given to anyone, grouped code + color → sizes. */
+export function readyToGive(db: Db, officeId: number): ReadyToGive[] {
+  const rows = db
+    .prepare(
+      `SELECT l.model_id AS modelId, m.code AS modelCode, m.image_path AS imagePath,
+              l.color_id AS colorId, c.name AS colorName, l.size_id AS sizeId, s.code AS sizeCode,
+              SUM(l.qty) AS availablePcs
+       FROM stock_ledger l
+       JOIN models m ON m.id = l.model_id
+       JOIN colors c ON c.id = l.color_id
+       JOIN sizes s ON s.id = l.size_id
+       WHERE l.stage = 'CUT' AND l.office_id = ?
+       GROUP BY l.model_id, l.color_id, l.size_id
+       HAVING SUM(l.qty) > 0
+       ORDER BY m.code, c.name, s.sort_order, s.code`,
+    )
+    .all(officeId) as Array<{
+    modelId: number;
+    modelCode: string;
+    imagePath: string | null;
+    colorId: number;
+    colorName: string;
+    sizeId: number;
+    sizeCode: string;
+    availablePcs: number;
+  }>;
+  const groups = new Map<string, ReadyToGive>();
+  for (const r of rows) {
+    const key = `${r.modelId}|${r.colorId}`;
+    let g = groups.get(key);
+    if (!g) {
+      g = {
+        modelId: r.modelId,
+        modelCode: r.modelCode,
+        imagePath: r.imagePath,
+        colorId: r.colorId,
+        colorName: r.colorName,
+        sizes: [],
+      };
+      groups.set(key, g);
+    }
+    g.sizes.push({ sizeId: r.sizeId, sizeCode: r.sizeCode, availablePcs: r.availablePcs });
+  }
+  return [...groups.values()];
+}
+
+// ---------------------------------------------------------------------------
+// writing a cell
+// ---------------------------------------------------------------------------
+
+/** Thrown inside the transaction to roll everything back and answer with this error. */
+class SheetStop extends Error {
+  constructor(
+    public code: number,
+    message: string,
+    public extra: Record<string, unknown> = {},
+  ) {
+    super(message);
+  }
+}
+
+export type SheetResult =
+  | { ok: true; changed: boolean }
+  | { ok: false; code: number; error: string; extra?: Record<string, unknown> };
+
+function run(db: Db, fn: () => boolean): SheetResult {
+  try {
+    let changed = false;
+    db.transaction(() => {
+      changed = fn();
+    })();
+    return { ok: true, changed };
+  } catch (err) {
+    if (err instanceof SheetStop) {
+      return { ok: false, code: err.code, error: err.message, extra: err.extra };
+    }
+    throw err;
+  }
+}
+
+/** Unwrap a service result inside the transaction — any failure undoes the whole cell. */
+function must<T extends object>(r: ServiceResult<T>): T {
+  if (!r.ok) throw new SheetStop(r.code, r.error);
+  return r;
+}
+
+const bal = (db: Db, sql: string, ...params: unknown[]): number =>
+  (db.prepare(sql).get(...params) as { b: number }).b;
+
+type ParsedSource = { kind: 'job'; id: number } | { kind: 'opening'; id: number };
+
+function parseSource(source: string): ParsedSource {
+  const [kind, raw] = source.split(':');
+  return { kind: kind === 'opening' ? 'opening' : 'job', id: Number(raw) };
+}
+
+function jobLine(db: Db, office: Office, lineId: number) {
+  const row = db
+    .prepare(
+      `SELECT l.id, l.job_card_id AS cardId, l.size_id AS sizeId, l.qty_issued_pcs AS given,
+              l.rate_paise_per_dozen AS rate, j.status, j.issue_date AS issueDate, j.notes
+       FROM job_card_lines l
+       JOIN job_cards j ON j.id = l.job_card_id AND j.office_id = ? AND j.voided_at IS NULL
+       WHERE l.id = ?`,
+    )
+    .get(office.id, lineId) as
+    | {
+        id: number;
+        cardId: number;
+        sizeId: number;
+        given: number;
+        rate: number;
+        status: string;
+        issueDate: string;
+        notes: string;
+      }
+    | undefined;
+  if (!row) throw new SheetStop(404, 'That line of the register was not found.');
+  return row;
+}
+
+/** The checking lots (received batches / opening lot) behind one register line. */
+function checkingLots(
+  db: Db,
+  office: Office,
+  src: ParsedSource,
+): Array<{ lotType: 'receipt_line' | 'opening'; lotId: number }> {
+  if (src.kind === 'job') {
+    jobLine(db, office, src.id);
+    return (
+      db
+        .prepare(
+          `SELECT rl.id FROM job_receipt_lines rl
+           JOIN job_receipts r ON r.id = rl.job_receipt_id AND r.voided_at IS NULL
+           WHERE rl.job_card_line_id = ? AND rl.return_type = 'stitched'
+           ORDER BY r.receipt_date, rl.id`,
+        )
+        .all(src.id) as Array<{ id: number }>
+    ).map((r) => ({ lotType: 'receipt_line' as const, lotId: r.id }));
+  }
+  const o = db
+    .prepare(
+      `SELECT stage FROM opening_balances WHERE id = ? AND office_id = ? AND voided_at IS NULL`,
+    )
+    .get(src.id, office.id) as { stage: string } | undefined;
+  if (!o || (o.stage !== 'CHECKING' && o.stage !== 'PACKING')) {
+    throw new SheetStop(404, 'That opening stock was not found.');
+  }
+  return o.stage === 'CHECKING' ? [{ lotType: 'opening', lotId: src.id }] : [];
+}
+
+/** Check issues (not voided) whose goods came from these lots, oldest first. */
+function checkIssuesOf(
+  db: Db,
+  lots: Array<{ lotType: string; lotId: number }>,
+): Array<{ id: number; staffId: number; status: string }> {
+  const out: Array<{ id: number; staffId: number; status: string }> = [];
+  const q = db.prepare(
+    `SELECT ci.id, ci.staff_id AS staffId, ci.status FROM check_issues ci
+     JOIN check_allocations a ON a.check_issue_id = ci.id
+     WHERE a.checking_lot_type = ? AND a.checking_lot_id = ? AND ci.voided_at IS NULL
+     ORDER BY ci.id`,
+  );
+  for (const lot of lots) {
+    out.push(...(q.all(lot.lotType, lot.lotId) as typeof out));
+  }
+  return out.sort((a, b) => a.id - b.id);
+}
+
+function lineTotalsNow(db: Db, office: Office, src: ParsedSource): SheetLine {
+  const totals = totalsBySource(db, office.id).get(`${src.kind}:${src.id}`) ?? emptyTotals();
+  if (src.kind === 'job') {
+    const l = jobLine(db, office, src.id);
+    return finishLine(
+      {
+        source: `job:${l.id}`,
+        jobCardLineId: l.id,
+        sizeId: l.sizeId,
+        sizeCode: '',
+        ratePaisePerDozen: l.rate,
+        givenPcs: l.given,
+      },
+      totals,
+    );
+  }
+  const o = db
+    .prepare('SELECT stage, qty, size_id AS sizeId FROM opening_balances WHERE id = ?')
+    .get(src.id) as { stage: 'CHECKING' | 'PACKING'; qty: number; sizeId: number };
+  return finishLine(
+    {
+      source: `opening:${src.id}`,
+      jobCardLineId: null,
+      sizeId: o.sizeId,
+      sizeCode: '',
+      ratePaisePerDozen: null,
+      givenPcs: null,
+    },
+    totals,
+    { stage: o.stage, qty: o.qty },
+  );
+}
+
+const lowerError = (what: string, now: number) =>
+  new SheetStop(
+    409,
+    `${what} is already ${formatPieces(now)} — it can only go up here. To correct a mistake, ask the Admin (Full details).`,
+    { currentPcs: now },
+  );
+
+/** Back cell: pieces returned by the contractor (stitched, or cloth returned unstitched). */
+export function setBack(
+  db: Db,
+  office: Office,
+  input: SheetBackInput,
+  userId: number,
+  ip: string | null,
+): SheetResult {
+  return run(db, () => {
+    const line = jobLine(db, office, input.jobCardLineId);
+    const now = lineTotalsNow(db, office, { kind: 'job', id: line.id });
+    const stitched = input.returnType === 'stitched';
+    const current = stitched ? now.backPcs : now.unstitchedPcs;
+    const delta = input.targetPcs - current;
+    if (delta < 0) throw lowerError(stitched ? 'Back' : 'Returned unstitched', current);
+    if (delta === 0) return false;
+    const owed = bal(
+      db,
+      `SELECT COALESCE(SUM(qty),0) AS b FROM stock_ledger
+       WHERE stage = 'WIP' AND lot_type = 'job_line' AND lot_id = ?`,
+      line.id,
+    );
+    if (line.status === 'closed_with_discrepancy') {
+      throw new SheetStop(
+        409,
+        'This job was closed (the rest was written off) — nothing more can come back on it.',
+      );
+    }
+    if (!stitched && delta > owed) {
+      throw new SheetStop(
+        409,
+        `Only ${formatPieces(owed)} is still with the contractor — that is the most that can come back unstitched.`,
+      );
+    }
+    if (stitched && delta > owed && !input.discrepancyReason) {
+      // more than was owed: allowed, but someone must say why (the server records it)
+      throw new SheetStop(
+        422,
+        `That is ${formatPieces(delta - owed)} more than the contractor still had. Why?`,
+        { needReason: true, extraPcs: delta - owed },
+      );
+    }
+    must(
+      createReceipt(
+        db,
+        office,
+        line.cardId,
+        {
+          receiptDate: input.date,
+          imagePath: null,
+          notes: '',
+          lines: [
+            {
+              jobCardLineId: line.id,
+              qtyPcs: delta,
+              returnType: input.returnType,
+              discrepancyReason: stitched && delta > owed ? input.discrepancyReason : null,
+              discrepancyNote: '',
+            },
+          ],
+        },
+        userId,
+        ip,
+      ),
+    );
+    return true;
+  });
+}
+
+/** OK / Defects cell: the checker's result for this line's goods. */
+export function setChecked(
+  db: Db,
+  office: Office,
+  input: SheetCheckInput,
+  userId: number,
+  ip: string | null,
+): SheetResult {
+  const staffError = staffUsable(db, input.staffId, 'Checker');
+  if (staffError) return { ok: false, code: 400, error: staffError };
+  return run(db, () => {
+    const src = parseSource(input.source);
+    const lots = checkingLots(db, office, src);
+    const now = lineTotalsNow(db, office, src);
+    const isOk = input.kind === 'ok';
+    const current = isOk ? now.okPcs : now.defectPcs;
+    const delta = input.targetPcs - current;
+    if (delta < 0) throw lowerError(isOk ? 'OK' : 'Defects', current);
+    if (delta === 0) return false;
+    if (src.kind === 'opening' && lots.length === 0) {
+      throw new SheetStop(
+        409,
+        'This opening stock was already checked — it is waiting to be packed.',
+      );
+    }
+
+    // where the unchecked pieces are: with a checker already (an open check issue),
+    // or still in the "received, not given to a checker" pool
+    const issues = checkIssuesOf(db, lots)
+      .filter((i) => i.status === 'open')
+      .map((i) => ({
+        ...i,
+        remaining: bal(
+          db,
+          `SELECT COALESCE(SUM(qty),0) AS b FROM stock_ledger
+           WHERE stage = 'CHECKING' AND lot_type = 'check_issue' AND lot_id = ?`,
+          i.id,
+        ),
+      }))
+      .filter((i) => i.remaining > 0);
+    const pool = lots
+      .map((lot) => ({
+        ...lot,
+        available: bal(
+          db,
+          `SELECT COALESCE(SUM(qty),0) AS b FROM stock_ledger
+           WHERE stage = 'CHECKING' AND office_id = ? AND staff_id IS NULL AND lot_type = ? AND lot_id = ?`,
+          office.id,
+          lot.lotType,
+          lot.lotId,
+        ),
+      }))
+      .filter((lot) => lot.available > 0);
+    const waiting =
+      issues.reduce((s, i) => s + i.remaining, 0) + pool.reduce((s, p) => s + p.available, 0);
+    if (delta > waiting) {
+      throw new SheetStop(
+        409,
+        waiting === 0
+          ? 'Nothing is waiting to be checked here — enter Back first.'
+          : `Only ${formatPieces(waiting)} is waiting to be checked.`,
+        { waitingPcs: waiting },
+      );
+    }
+
+    let left = delta;
+    const record = (checkIssueId: number, qty: number) => {
+      must(
+        recordCheckResult(
+          db,
+          office,
+          checkIssueId,
+          {
+            resultDate: input.date,
+            qtyPassed: isOk ? qty : 0,
+            rejections: isOk ? [] : [{ reason: input.reason!, qtyPcs: qty }],
+            notes: '',
+          },
+          userId,
+          ip,
+        ),
+      );
+      left -= qty;
+    };
+    // 1) goods this checker already holds, 2) the pool (a new hand-over to this checker,
+    // paid at their usual rate), 3) goods someone else was given — they did the checking
+    for (const i of issues.filter((x) => x.staffId === input.staffId)) {
+      if (left > 0) record(i.id, Math.min(i.remaining, left));
+    }
+    for (const lot of pool) {
+      if (left <= 0) break;
+      const qty = Math.min(lot.available, left);
+      const issue = must(
+        createCheckIssue(
+          db,
+          office,
+          {
+            issueDate: input.date,
+            staffId: input.staffId,
+            lotType: lot.lotType,
+            lotId: lot.lotId,
+            qtyPcs: qty,
+            ratePaisePerDozen: null,
+            notes: '',
+          },
+          userId,
+          ip,
+        ),
+      );
+      record(issue.id, qty);
+    }
+    for (const i of issues.filter((x) => x.staffId !== input.staffId)) {
+      if (left > 0) record(i.id, Math.min(i.remaining, left));
+    }
+    if (left !== 0) throw new SheetStop(409, 'Could not place every piece — nothing was saved.');
+    return true;
+  });
+}
+
+/** Packed cell: checked goods packed into finished goods. */
+export function setPacked(
+  db: Db,
+  office: Office,
+  input: SheetPackInput,
+  userId: number,
+  ip: string | null,
+): SheetResult {
+  const staffError = staffUsable(db, input.staffId, 'Packer');
+  if (staffError) return { ok: false, code: 400, error: staffError };
+  return run(db, () => {
+    const src = parseSource(input.source);
+    const lots = checkingLots(db, office, src);
+    const now = lineTotalsNow(db, office, src);
+    const delta = input.targetPcs - now.packedPcs;
+    if (delta < 0) throw lowerError('Packed', now.packedPcs);
+    if (delta === 0) return false;
+
+    // packing sources: the pool of passed pieces per check issue (or the opening lot)
+    const checkIssueIds = checkIssuesOf(db, lots).map((i) => i.id);
+    const poolLots: Array<{ lotType: 'check_issue' | 'opening'; lotId: number }> = [
+      ...checkIssueIds.map((lotId) => ({ lotType: 'check_issue' as const, lotId })),
+    ];
+    if (src.kind === 'opening' && lots.length === 0) {
+      poolLots.push({ lotType: 'opening', lotId: src.id });
+    }
+    const pool = poolLots
+      .map((lot) => ({
+        ...lot,
+        available: bal(
+          db,
+          `SELECT COALESCE(SUM(qty),0) AS b FROM stock_ledger
+           WHERE stage = 'PACKING' AND office_id = ? AND staff_id IS NULL AND lot_type = ? AND lot_id = ?`,
+          office.id,
+          lot.lotType,
+          lot.lotId,
+        ),
+      }))
+      .filter((lot) => lot.available > 0);
+
+    // pack issues already made from these sources: open "pack" hand-overs (the packer
+    // holds pieces not yet packed) and bundles kept aside
+    const allocTargets = poolLots;
+    const packIssues = new Map<number, { id: number; staffId: number; kind: string }>();
+    const q = db.prepare(
+      `SELECT p.id, p.staff_id AS staffId, p.kind FROM pack_issues p
+       JOIN pack_allocations pa ON pa.pack_issue_id = p.id
+       WHERE pa.packing_lot_type = ? AND pa.packing_lot_id = ? AND p.voided_at IS NULL
+         AND p.office_id = ? AND (p.kind = 'bundle' OR p.status = 'open')`,
+    );
+    for (const t of allocTargets) {
+      for (const p of q.all(t.lotType, t.lotId, office.id) as Array<{
+        id: number;
+        staffId: number;
+        kind: string;
+      }>) {
+        packIssues.set(p.id, p);
+      }
+    }
+    const held = [...packIssues.values()]
+      .map((p) => ({
+        ...p,
+        held: bal(
+          db,
+          `SELECT COALESCE(SUM(qty),0) AS b FROM stock_ledger
+           WHERE stage = 'PACKING' AND lot_type = 'pack_issue' AND lot_id = ?`,
+          p.id,
+        ),
+      }))
+      .filter((p) => p.held > 0)
+      .sort((a, b) => a.id - b.id);
+    const waiting =
+      pool.reduce((s, p) => s + p.available, 0) + held.reduce((s, p) => s + p.held, 0);
+    if (delta > waiting) {
+      throw new SheetStop(
+        409,
+        waiting === 0
+          ? 'Nothing is waiting to be packed here — enter OK first.'
+          : `Only ${formatPieces(waiting)} is checked and waiting to be packed.`,
+        { waitingPcs: waiting },
+      );
+    }
+
+    let left = delta;
+    const packFrom = (packIssueId: number, qty: number) => {
+      must(
+        recordPackResult(
+          db,
+          office,
+          packIssueId,
+          { resultDate: input.date, qtyPacked: qty, qtyShort: 0, shortReason: null, notes: '' },
+          userId,
+          ip,
+        ),
+      );
+      left -= qty;
+    };
+    const allot = (lotType: 'check_issue' | 'opening' | 'pack_issue', lotId: number, qty: number) =>
+      must(
+        createPackIssue(
+          db,
+          office,
+          {
+            issueDate: input.date,
+            staffId: input.staffId,
+            lotType,
+            lotId,
+            qtyPcs: qty,
+            kind: 'pack',
+            label: '',
+            ratePaisePerDozen: null,
+            notes: '',
+          },
+          userId,
+          ip,
+        ),
+      ).id;
+
+    // 1) pieces this packer already holds, 2) the checked pool, 3) bundles kept aside,
+    // 4) pieces handed to another packer — whoever holds them packed them
+    for (const p of held.filter((x) => x.kind === 'pack' && x.staffId === input.staffId)) {
+      if (left > 0) packFrom(p.id, Math.min(p.held, left));
+    }
+    for (const lot of pool) {
+      if (left <= 0) break;
+      const qty = Math.min(lot.available, left);
+      packFrom(allot(lot.lotType, lot.lotId, qty), qty);
+    }
+    for (const b of held.filter((x) => x.kind === 'bundle')) {
+      if (left <= 0) break;
+      const qty = Math.min(b.held, left);
+      packFrom(allot('pack_issue', b.id, qty), qty);
+    }
+    for (const p of held.filter((x) => x.kind === 'pack' && x.staffId !== input.staffId)) {
+      if (left > 0) packFrom(p.id, Math.min(p.held, left));
+    }
+    if (left !== 0) throw new SheetStop(409, 'Could not place every piece — nothing was saved.');
+    return true;
+  });
+}
+
+/** Given / rate cells: Given only before anything came back; the rate any time. */
+export function setLine(
+  db: Db,
+  office: Office,
+  input: SheetLineInput,
+  userId: number,
+  ip: string | null,
+): SheetResult {
+  return run(db, () => {
+    const line = jobLine(db, office, input.jobCardLineId);
+    const lines = db
+      .prepare(
+        `SELECT id, size_id AS sizeId, qty_issued_pcs AS qty, unit_entered AS unit,
+                rate_paise_per_dozen AS rate
+         FROM job_card_lines WHERE job_card_id = ? ORDER BY id`,
+      )
+      .all(line.cardId) as Array<{
+      id: number;
+      sizeId: number;
+      qty: number;
+      unit: 'dozens' | 'pieces';
+      rate: number;
+    }>;
+    const started =
+      bal(
+        db,
+        'SELECT COUNT(*) AS b FROM job_receipts WHERE job_card_id = ? AND voided_at IS NULL',
+        line.cardId,
+      ) > 0 || line.status === 'closed_with_discrepancy';
+    const newGiven = input.givenPcs ?? line.given;
+    const newRate = input.ratePaisePerDozen ?? line.rate;
+    if (newGiven === line.given && newRate === line.rate) return false;
+    if (newGiven !== line.given && started) {
+      throw new SheetStop(
+        409,
+        'Goods have already come back on this job, so Given is fixed. To give more, use "Give more".',
+      );
+    }
+    must(
+      editJobCard(
+        db,
+        office,
+        line.cardId,
+        {
+          issueDate: line.issueDate,
+          notes: line.notes,
+          lines: lines.map((l) => ({
+            sizeId: l.sizeId,
+            qtyIssuedPcs: l.id === line.id ? newGiven : l.qty,
+            unitEntered: l.unit,
+            ratePaisePerDozen: l.id === line.id ? newRate : l.rate,
+          })),
+        },
+        userId,
+        ip,
+      ),
+    );
+    return true;
+  });
+}

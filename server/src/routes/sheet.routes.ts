@@ -1,0 +1,71 @@
+import { Router, type Response } from 'express';
+import { sheetBackSchema, sheetCheckSchema, sheetLineSchema, sheetPackSchema } from '@shared';
+import { getDb } from '../db/connection';
+import { requireAuth, requireRole } from '../middleware/auth';
+import { officeOf } from '../middleware/office';
+import { validateBody } from '../middleware/validate';
+import {
+  readyToGive,
+  setBack,
+  setChecked,
+  setLine,
+  setPacked,
+  sheetBoxes,
+  type SheetResult,
+} from '../services/sheet.service';
+
+/**
+ * Work Register (ADR-056). GET is the whole sheet for the active office; each POST saves
+ * ONE cell by its new total (see sheet.service). Giving goods out still uses
+ * POST /api/jobs, closing a job POST /api/jobs/:id/close — the register calls those.
+ */
+export function sheetRoutes(): Router {
+  const router = Router();
+
+  router.get('/', requireAuth, (req, res) => {
+    const db = getDb();
+    const office = officeOf(req);
+    res.json({
+      boxes: sheetBoxes(db, office.id, new Date().toISOString()),
+      ready: readyToGive(db, office.id),
+    });
+  });
+
+  const answer = (res: Response, result: SheetResult) => {
+    if (!result.ok) {
+      res.status(result.code).json({ error: result.error, ...(result.extra ?? {}) });
+      return;
+    }
+    res.json({ changed: result.changed });
+  };
+
+  router.post(
+    '/back',
+    requireRole('admin', 'operator'),
+    validateBody(sheetBackSchema),
+    (req, res) =>
+      answer(res, setBack(getDb(), officeOf(req), req.body, req.user!.id, req.ip ?? null)),
+  );
+  router.post(
+    '/check',
+    requireRole('admin', 'operator'),
+    validateBody(sheetCheckSchema),
+    (req, res) =>
+      answer(res, setChecked(getDb(), officeOf(req), req.body, req.user!.id, req.ip ?? null)),
+  );
+  router.post(
+    '/pack',
+    requireRole('admin', 'operator'),
+    validateBody(sheetPackSchema),
+    (req, res) =>
+      answer(res, setPacked(getDb(), officeOf(req), req.body, req.user!.id, req.ip ?? null)),
+  );
+  router.post(
+    '/line',
+    requireRole('admin', 'operator'),
+    validateBody(sheetLineSchema),
+    (req, res) =>
+      answer(res, setLine(getDb(), officeOf(req), req.body, req.user!.id, req.ip ?? null)),
+  );
+  return router;
+}

@@ -467,3 +467,67 @@ export const openingEditSchema = z.object({
   note: optionalText(300),
 });
 export type OpeningEditInput = z.infer<typeof openingEditSchema>;
+
+// ---------------------------------------------------------------------------
+// Work Register (ADR-056): one box per job (contractor + code + color), one line per
+// size, cells Given | Back | Defects | OK | Packed. Every cell sends the NEW TOTAL the
+// user typed, never "add this much": the server records only the difference, so a
+// double tap, a retry or a flaky network can never count the same goods twice.
+// ---------------------------------------------------------------------------
+
+/** Which register line a cell belongs to: a job line, or a go-live opening-stock lot. */
+const sheetSource = z.string().regex(/^(job|opening):\d{1,12}$/, 'Unknown register line');
+
+const targetPcs = z.number().int().min(0).max(10_000_000);
+
+export const sheetBackSchema = z.object({
+  date: businessDate,
+  jobCardLineId: id,
+  /** new total of pieces back (stitched), or of cloth returned unstitched */
+  targetPcs,
+  returnType: z.enum(RECEIPT_RETURN_TYPES).default('stitched'),
+  /** needed only when more comes back than was owed */
+  discrepancyReason: z.enum(JOB_DISCREPANCY_REASONS).nullish(),
+});
+export type SheetBackInput = z.infer<typeof sheetBackSchema>;
+
+export const sheetCheckSchema = z
+  .object({
+    date: businessDate,
+    source: sheetSource,
+    /** who checked — pre-filled with whoever checked this box last */
+    staffId: id,
+    kind: z.enum(['ok', 'defect']),
+    /** new total of OK pieces, or of defective pieces (all reasons together) */
+    targetPcs,
+    /** what was wrong with the NEW defective pieces; 'missing' is one of the reasons */
+    reason: z.enum(CHECK_REJECTION_REASONS).nullish(),
+  })
+  .refine((c) => c.kind === 'ok' || c.reason != null, {
+    message: 'Pick what was wrong with them',
+    path: ['reason'],
+  });
+export type SheetCheckInput = z.infer<typeof sheetCheckSchema>;
+
+export const sheetPackSchema = z.object({
+  date: businessDate,
+  source: sheetSource,
+  /** who packed — pre-filled with the person who checked these goods */
+  staffId: id,
+  /** new total of packed pieces */
+  targetPcs,
+});
+export type SheetPackInput = z.infer<typeof sheetPackSchema>;
+
+/** Change how many were given (only before anything came back) and/or the rate. */
+export const sheetLineSchema = z
+  .object({
+    jobCardLineId: id,
+    givenPcs: z.number().int().positive().max(10_000_000).optional(),
+    ratePaisePerDozen: z.number().int().min(0).max(100_000_00).optional(),
+  })
+  .refine((l) => l.givenPcs != null || l.ratePaisePerDozen != null, {
+    message: 'Nothing to change',
+    path: ['givenPcs'],
+  });
+export type SheetLineInput = z.infer<typeof sheetLineSchema>;

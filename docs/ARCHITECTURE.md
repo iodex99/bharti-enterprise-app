@@ -82,6 +82,10 @@ bottom, sections with nothing in them are hidden, and history/registers fold awa
 to / opens that section (`sec-<key>` ids). `Tabs` is no longer used by any page. Sizing (ADR-055): the root font is 112.5%, so
 use rem-based Tailwind sizes only (no `text-[11px]`-style fixed pixels); `Column.cardHide`
 drops a line from phone cards (always, or per row) while the laptop table keeps it.
+**Work Register** (ADR-056): `server/src/services/sheet.service.ts` reads every box from
+documents + ledger in a few grouped queries and writes a cell by composing the existing
+services in one transaction (`SheetStop` rolls back); `client/src/pages/register/` holds
+the laptop grid (SheetGrid), phone cards (BoxCard), the number-pad EntrySheet and GiveModal.
 Avoid `whitespace-nowrap` on anything that can grow (badges, names) — the root clips
 sideways overflow, but a clipped line is still lost.
 

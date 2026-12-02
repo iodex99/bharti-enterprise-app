@@ -16,6 +16,7 @@ import { cuttingRoutes } from './routes/cutting.routes';
 import { contractorsRoutes, jobsRoutes } from './routes/jobs.routes';
 import { staffRoutes } from './routes/staff.routes';
 import { checkingRoutes, dispatchesRoutes, packingRoutes } from './routes/checking.routes';
+import { sheetRoutes } from './routes/sheet.routes';
 import { discrepanciesRoutes } from './routes/discrepancies.routes';
 import { reportsRoutes, traceRoutes } from './routes/reports.routes';
 import { dashboardRoutes } from './routes/dashboard.routes';
@@ -68,6 +69,7 @@ export function mountApiRoutes(app: express.Express, options: CoreAppOptions = {
   app.use('/api/contractors', contractorsRoutes());
   app.use('/api/staff', staffRoutes());
   app.use('/api/checking', checkingRoutes());
+  app.use('/api/sheet', sheetRoutes());
   app.use('/api/packing', packingRoutes());
   app.use('/api/dispatches', dispatchesRoutes());
   app.use('/api/discrepancies', discrepanciesRoutes());

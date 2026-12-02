@@ -66,6 +66,38 @@ export function formatPieces(totalPieces: number): string {
   return `${sign}${dz}dz ${pc}pc`;
 }
 
+/**
+ * Read a quantity typed into a register cell, the way the paper registers write it
+ * (ADR-056): "10" = 10 dozen, "10-6" (or "10 6", "10dz 6pc") = 10 dozen 6 pieces,
+ * "0-8" or "8pc" = 8 pieces. Pieces after the dash must be 0–11.
+ * A dot is NOT accepted: "2.5" could mean 2½ dozen or 2 dozen 5 pieces, and guessing
+ * wrong silently changes stock. Returns total pieces, or null when it can't be read.
+ */
+export function parseQtyText(text: string): number | null {
+  const t = text.trim().toLowerCase().replace(/\s+/g, ' ');
+  if (t === '') return null;
+  // "8pc" / "8 pcs" / "8 p" — pieces only
+  let m = /^(\d{1,7}) ?(?:pc|pcs|p)$/.exec(t);
+  if (m) return Number(m[1]);
+  // "10" / "10dz" / "10 dz"
+  m = /^(\d{1,7}) ?(?:dz|doz|d)?$/.exec(t);
+  if (m) return dzPcToPieces(Number(m[1]));
+  // "10-6" / "10 6" / "10dz 6pc" / "10dz6"
+  m = /^(\d{1,7}) ?(?:dz|doz|d)? ?[- ]? ?(\d{1,2}) ?(?:pc|pcs|p)?$/.exec(t);
+  if (m) {
+    const pc = Number(m[2]);
+    if (pc >= PIECES_PER_DOZEN) return null;
+    return dzPcToPieces(Number(m[1]), pc);
+  }
+  return null;
+}
+
+/** The same quantity written back the way it is typed: 126 → "10-6", 120 → "10", 8 → "0-8". */
+export function qtyToText(totalPieces: number): string {
+  const { dz, pc } = piecesToDzPc(totalPieces);
+  return pc === 0 ? String(dz) : `${dz}-${pc}`;
+}
+
 // ---------------------------------------------------------------------------
 // cloth length & width: yards ↔ hundredths of an inch
 // ---------------------------------------------------------------------------

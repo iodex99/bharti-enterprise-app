@@ -181,7 +181,7 @@ export function alerts(db: Db, officeId: number): Alert[] {
       severity: job.days > thresholdDays * 2 ? 'serious' : 'warning',
       title: `Job ${job.doc_no} delayed`,
       detail: `${job.contractor} has held this work ${job.days} days (limit ${thresholdDays}).`,
-      link: '/jobs',
+      link: '/register?show=contractor',
     });
   }
 
@@ -213,7 +213,7 @@ export function alerts(db: Db, officeId: number): Alert[] {
       severity: 'info',
       title: 'Goods waiting for checking',
       detail: `${checkingPool} pcs received from contractors are not yet issued to a checker.`,
-      link: '/checking?tab=tocheck',
+      link: '/register?show=check',
     });
   }
 
@@ -230,7 +230,7 @@ export function alerts(db: Db, officeId: number): Alert[] {
       severity: 'info',
       title: 'Goods waiting for packing',
       detail: `${packingPool} pcs passed checking but are not yet with a packer.`,
-      link: '/checking?tab=packing',
+      link: '/register?show=pack',
     });
   }
 

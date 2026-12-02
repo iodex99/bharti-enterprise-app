@@ -11,7 +11,9 @@ import {
   inchCToYards,
   inchesToInchC,
   paiseToRupees,
+  parseQtyText,
   piecesToDzPc,
+  qtyToText,
   rupeesToPaise,
   suggestedWidthCount,
   variancePct,
@@ -160,5 +162,33 @@ describe('cutting geometry (inches + width count)', () => {
     expect(suggestedWidthCount(4400, 1000)).toBe(4); // 44" cloth, 10" pieces
     expect(suggestedWidthCount(4400, 800)).toBe(5);
     expect(suggestedWidthCount(0, 800)).toBe(0);
+  });
+});
+
+describe('register typing (ADR-056)', () => {
+  it('reads dozens, dozens-dash-pieces and pieces the way the paper registers write them', () => {
+    expect(parseQtyText('10')).toBe(120);
+    expect(parseQtyText(' 10 ')).toBe(120);
+    expect(parseQtyText('10-6')).toBe(126);
+    expect(parseQtyText('10 6')).toBe(126);
+    expect(parseQtyText('10dz 6pc')).toBe(126);
+    expect(parseQtyText('10dz6')).toBe(126);
+    expect(parseQtyText('0-8')).toBe(8);
+    expect(parseQtyText('8pc')).toBe(8);
+    expect(parseQtyText('8 pcs')).toBe(8);
+    expect(parseQtyText('0')).toBe(0);
+  });
+
+  it('refuses what it cannot read for sure (a dot could mean ½ dozen or 5 pieces)', () => {
+    for (const bad of ['', '2.5', '10-12', 'abc', '-3', '10--6', '1-2-3']) {
+      expect(parseQtyText(bad)).toBeNull();
+    }
+  });
+
+  it('writes a quantity back the way it is typed', () => {
+    expect(qtyToText(126)).toBe('10-6');
+    expect(qtyToText(120)).toBe('10');
+    expect(qtyToText(8)).toBe('0-8');
+    for (const n of [0, 1, 11, 12, 13, 500]) expect(parseQtyText(qtyToText(n))).toBe(n);
   });
 });

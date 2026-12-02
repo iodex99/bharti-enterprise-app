@@ -31,8 +31,8 @@ const NAV: NavSection[] = [
     items: [
       { to: '/purchases', label: 'Cloth Bought', icon: '🧾' },
       { to: '/cutting', label: 'Cutting', icon: '✂️' },
-      { to: '/jobs', label: 'Contractor Work', icon: '🧵' },
-      { to: '/checking', label: 'Checking & Packing', icon: '🔍' },
+      // everything after cutting, in one sheet (ADR-056)
+      { to: '/register', label: 'Work Register', icon: '📒' },
       { to: '/dispatches', label: 'Goods Sent Out', icon: '🚚' },
       // contractors' performance and everyone's ledgers live under Payments Due
       { to: '/dues', label: 'Payments Due', icon: '💰' },
@@ -45,6 +45,9 @@ const NAV: NavSection[] = [
       { to: '/discrepancies', label: 'Short / Extra Pieces', icon: '⚖️' },
       { to: '/reports', label: 'Reports', icon: '📊' },
       { to: '/trace', label: 'Find a Batch', icon: '🧭' },
+      // the detailed screens behind the register: corrections, bundles, history
+      { to: '/jobs', label: 'Job Records', icon: '🧵' },
+      { to: '/checking', label: 'Checking Records', icon: '🔍' },
     ],
   },
   {
@@ -289,8 +292,8 @@ export default function AppShell() {
 const BOTTOM: Array<{ to: string; label: string; icon: string; match: (path: string) => boolean }> =
   [
     { to: '/', label: 'Home', icon: '🏠', match: (p) => p === '/' },
-    { to: '/jobs', label: 'Contractors', icon: '🧵', match: (p) => p.startsWith('/jobs') },
-    { to: '/checking', label: 'Checking', icon: '🔍', match: (p) => p.startsWith('/checking') },
+    { to: '/cutting', label: 'Cutting', icon: '✂️', match: (p) => p.startsWith('/cutting') },
+    { to: '/register', label: 'Register', icon: '📒', match: (p) => p.startsWith('/register') },
     {
       to: '/dues',
       label: 'Payments',
