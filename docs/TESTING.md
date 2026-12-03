@@ -30,6 +30,10 @@ Playwright browsers: `npx playwright install chromium` once per machine.
 
 ## Conventions
 
+- Suite setup (fresh DB + password hashes) may take up to 60s (`hookTimeout` in
+  server/vitest.config.ts): with ~35 files starting at once on an ordinary CPU, the 10s
+  default made whole files fail before running a test. Assertions are unaffected.
+
 - Integration suites must never share a DB file; each creates its own temp dir.
 - Every module phase adds: happy path, RBAC denials, validation rejections, and its
   domain edge cases (see plan §Test matrix) BEFORE the phase is called done.
@@ -71,7 +75,7 @@ no-ops, totals never go down, excess asks a reason (422), defects need a reason 
 back to the contractor (pay deductions), checker attribution when another checker holds
 goods, packing through bundles, green only after rework returns + checking + packing,
 opening CHECKING/PACKING lots, failed cells save nothing, reconciliation green. Browser:
-the whole journey on laptop (typing totals, reason dialog, Fill in all) and phone (tiles +
+the whole journey on laptop (typing totals, reason dialog, Fill in all) and phone (tap a cell +
 number pad), and a double-click on a cell records nothing. `units.test.ts` covers the
 register typing (`10`, `10-6`, `8pc`; dots refused).
 

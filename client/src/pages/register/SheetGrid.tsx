@@ -1,8 +1,14 @@
 import { type KeyboardEvent, type ReactNode, useRef, useState } from 'react';
-import { formatPaise, formatPieces, parseQtyText, qtyToText, rupeesToPaise } from '@shared';
+import {
+  formatPaise,
+  formatPieces,
+  label as enumLabel,
+  parseQtyText,
+  qtyToText,
+  rupeesToPaise,
+} from '@shared';
 import clsx from 'clsx';
 import { PhotoThumb } from '../../components/ui';
-import { LineNotes, StatusChips, boxSubtitle, boxTitle } from './parts';
 import type { StaffOption } from './dialogs';
 import {
   FIELD_LABEL,
@@ -10,21 +16,37 @@ import {
   type SheetBox,
   type SheetLine,
   editable,
-  nextField,
   totalOf,
   waitingFor,
 } from './types';
 
-const COLS: Field[] = ['rate', 'given', 'back', 'defect', 'ok', 'packed'];
+/**
+ * The Work Register as a plain spreadsheet (ADR-056, owner: "it should look like excel
+ * only, very plain and simple"). Gridlines, a grey header row, one row per size, the
+ * cells Rate · Given · Back · Defects · OK · Packed, and what is still open. A finished
+ * row gets Excel's own "Good" style (light green fill, dark green text). Same table on a
+ * phone: it scrolls sideways with the first column pinned; tapping a cell opens the
+ * number pad instead of typing in place.
+ */
+
+/** Excel's colours: gridlines, header grey, the "Good" style, the selection green. */
+const GRID = 'border-b border-r border-[#d4d4d4]';
+const HEAD = `${GRID} whitespace-nowrap bg-[#f2f2f2] px-2 py-1 font-semibold text-gray-700`;
+const DONE = 'bg-[#c6efce] text-[#006100]';
+const SELECTED = 'outline outline-2 -outline-offset-2 outline-[#217346]';
+
+/** The editable columns, left to right (their index is the keyboard column). */
+const EDIT_COLS: Field[] = ['rate', 'given', 'back', 'defect', 'ok', 'packed'];
 
 export type Commit = (box: SheetBox, line: SheetLine, field: Field, value: number) => void;
 
 function display(line: SheetLine, field: Field): string {
-  if (field === 'rate')
-    return line.ratePaisePerDozen == null ? '—' : formatPaise(line.ratePaisePerDozen);
-  if (field === 'given' && line.givenPcs == null) return '—';
+  if (field === 'rate') {
+    return line.ratePaisePerDozen == null ? '' : formatPaise(line.ratePaisePerDozen);
+  }
+  if (field === 'given' && line.givenPcs == null) return '';
   const v = totalOf(line, field);
-  return v ? formatPieces(v) : '—';
+  return v ? formatPieces(v) : '';
 }
 
 function editText(line: SheetLine, field: Field): string {
@@ -35,7 +57,7 @@ function editText(line: SheetLine, field: Field): string {
   return v ? qtyToText(v) : '';
 }
 
-/** "40" / "42.50" → paise; quantities via the register's typing ("10", "10-6", "8pc"). */
+/** "40" / "42.50" → paise; quantities the register's way ("10", "10-6", "8pc"). */
 function parse(field: Field, text: string): number | null {
   if (field === 'rate') {
     return /^\d{1,6}(\.\d{1,2})?$/.test(text.trim()) ? rupeesToPaise(Number(text.trim())) : null;
@@ -43,93 +65,18 @@ function parse(field: Field, text: string): number | null {
   return parseQtyText(text);
 }
 
-/** Can "fill in everything that is waiting" be used on this cell? */
-function fillable(box: SheetBox, line: SheetLine, field: Field, canWrite: boolean): boolean {
-  return (
-    canWrite &&
-    editable(box, line, field) &&
-    waitingFor(line, field) > 0 &&
-    (field === 'back' || field === 'ok' || field === 'packed')
-  );
-}
-
-const WAITING_WORDS: Partial<Record<Field, string>> = {
-  back: 'still with the contractor',
-  ok: 'waiting to be checked',
-  defect: 'waiting to be checked',
-  packed: 'checked, waiting to pack',
-};
-
-/**
- * The bar above the sheet — like Excel's formula bar: which cell is selected, what it
- * holds, what is waiting, and the big "Fill in all" button. The button lives HERE, never
- * inside a cell, so clicking (or double-clicking) a cell can never record anything.
- */
-function SelectionBar({
-  box,
-  line,
-  field,
-  canWrite,
-  onCommit,
-}: {
-  box: SheetBox | null;
-  line: SheetLine | null;
-  field: Field | null;
-  canWrite: boolean;
-  onCommit: Commit;
-}) {
-  if (!box || !line || !field) {
-    return (
-      <p className="text-base text-gray-600">
-        👆 Click a cell to select it, then type the new total.
-      </p>
-    );
-  }
-  const waiting = waitingFor(line, field);
-  const can = fillable(box, line, field, canWrite);
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <p className="text-base text-gray-900">
-        <b>
-          {FIELD_LABEL[field]} · {line.sizeCode} · {box.modelCode} {box.colorName}
-        </b>
-        {box.contractorName && <span className="text-gray-600"> ({box.contractorName})</span>}
-        {' — now '}
-        <b>{display(line, field)}</b>
-        {waiting > 0 && WAITING_WORDS[field] && (
-          <>
-            {' · '}
-            {WAITING_WORDS[field]}: <b>{formatPieces(waiting)}</b>
-          </>
-        )}
-      </p>
-      {can && (
-        <button
-          type="button"
-          // keep the cell selected while pressing the bar's button
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() =>
-            onCommit(box, line, field, totalOf(line, field as Exclude<Field, 'rate'>) + waiting)
-          }
-          aria-label={`All ${FIELD_LABEL[field]} ${line.sizeCode} ${box.modelCode} ${box.colorName}`}
-          className="min-h-[44px] rounded-xl border-2 border-emerald-500 bg-emerald-50 px-4 text-base font-bold text-emerald-800 hover:bg-emerald-100"
-        >
-          ✓ Fill in all — {formatPieces(waiting)}
-        </button>
-      )}
-    </div>
-  );
+/** Why the Defects cell says what it says — the cell's tooltip and the formula bar. */
+export function defectText(line: SheetLine): string {
+  return Object.entries(line.defectsByReason)
+    .filter(([, q]) => q > 0)
+    .map(([r, q]) => `${formatPieces(q)} ${enumLabel(r).toLowerCase()}`)
+    .join(', ');
 }
 
 function focusCell(table: HTMLElement | null, r: number, c: number) {
   table?.querySelector<HTMLElement>(`[data-cell="${r}:${c}"]`)?.focus();
 }
 
-/**
- * One cell, Excel-style. Shows the running total; Enter / F2 / a digit starts typing the
- * NEW TOTAL; Enter saves and moves down, Tab saves and moves right, Esc cancels. When
- * something is waiting, a small "+ all" button fills it in one click.
- */
 function Cell({
   box,
   line,
@@ -137,10 +84,13 @@ function Cell({
   r,
   c,
   canWrite,
+  compact,
   saving,
+  selected,
   tableRef,
   onCommit,
   onSelect,
+  onTap,
 }: {
   box: SheetBox;
   line: SheetLine;
@@ -148,22 +98,24 @@ function Cell({
   r: number;
   c: number;
   canWrite: boolean;
+  compact: boolean;
   saving: boolean;
+  selected: boolean;
   tableRef: React.RefObject<HTMLTableElement | null>;
   onCommit: Commit;
   onSelect: () => void;
+  onTap: () => void;
 }) {
   const [text, setText] = useState<string | null>(null);
   const [bad, setBad] = useState(false);
   const tdRef = useRef<HTMLTableCellElement>(null);
   const can = canWrite && editable(box, line, field);
   const waiting = waitingFor(line, field);
-  const lit = !box.done && nextField(line) === field && can;
-  const canFillAll = fillable(box, line, field, canWrite);
   const name = `${FIELD_LABEL[field]} ${line.sizeCode} ${box.modelCode} ${box.colorName}`;
 
   const start = (initial: string) => {
     if (!can) return;
+    if (compact) return onTap(); // phones: the number pad, never the phone keyboard
     setBad(false);
     setText(initial);
   };
@@ -188,7 +140,7 @@ function Cell({
   };
 
   const onKey = (e: KeyboardEvent<HTMLTableCellElement>) => {
-    if (text != null) return; // the input handles its own keys
+    if (text != null) return;
     const moves: Record<string, [number, number]> = {
       ArrowUp: [-1, 0],
       ArrowDown: [1, 0],
@@ -205,7 +157,7 @@ function Cell({
     } else if (/^[0-9]$/.test(e.key)) {
       e.preventDefault();
       start(e.key);
-    } else if (e.key === '+' && canFillAll) {
+    } else if (e.key === '+' && can && waiting > 0 && field !== 'defect' && field !== 'given') {
       e.preventDefault();
       onCommit(box, line, field, totalOf(line, field as Exclude<Field, 'rate'>) + waiting);
     }
@@ -217,16 +169,18 @@ function Cell({
       data-cell={`${r}:${c}`}
       tabIndex={0}
       role="gridcell"
-      aria-label={`${name}: ${display(line, field)}`}
+      aria-label={`${name}: ${display(line, field) || 'empty'}`}
       aria-readonly={!can}
+      title={field === 'defect' ? defectText(line) || undefined : undefined}
       onKeyDown={onKey}
-      onDoubleClick={() => start(editText(line, field))}
       onFocus={onSelect}
+      onClick={() => compact && can && onTap()}
+      onDoubleClick={() => start(editText(line, field))}
       className={clsx(
-        'h-[52px] border-b border-r border-gray-200 px-2 text-right align-middle outline-none focus:ring-2 focus:ring-inset focus:ring-violet-500',
-        lit && 'bg-amber-50',
-        !can && 'text-gray-500',
-        field === 'defect' && line.defectPcs > 0 && 'text-red-700',
+        GRID,
+        'h-[40px] min-w-[84px] whitespace-nowrap px-2 text-right tabular-nums outline-none',
+        selected && SELECTED,
+        !can && !line.done && 'text-gray-500',
       )}
     >
       {text != null ? (
@@ -252,185 +206,282 @@ function Cell({
           }}
           onBlur={() => text != null && finish('none')}
           className={clsx(
-            'w-full rounded border-2 px-1.5 py-1 text-right text-base font-semibold outline-none',
-            bad ? 'border-red-500 bg-red-50' : 'border-violet-500',
+            'w-full bg-white px-1 text-right outline-none',
+            bad && 'bg-red-50 text-red-700',
           )}
         />
+      ) : saving ? (
+        '…'
       ) : (
-        <span className="flex items-center justify-end gap-1.5">
-          <span className="font-semibold">{saving ? '…' : display(line, field)}</span>
-        </span>
+        display(line, field)
       )}
       {bad && (
-        <span role="alert" className="block text-left text-xs font-semibold text-red-700">
-          Type 10, or 10-6 for 10 dz 6 pc
+        <span role="alert" className="block text-left text-xs text-red-700">
+          Type 10, or 10-6
         </span>
       )}
     </td>
   );
 }
 
-/**
- * The register on a laptop: a spreadsheet. Each box is a group — a header row (photo,
- * code · color, contractor, what is open, who checks) and one row per size with the
- * cells Rate · Given · Back · Defects · OK · Packed. A finished box is green.
- */
+/** A read-only number cell (what is still open). */
+function Info({
+  label,
+  line,
+  box,
+  pcs,
+}: {
+  label: string;
+  line: SheetLine;
+  box: SheetBox;
+  pcs: number;
+}) {
+  return (
+    <td
+      role="gridcell"
+      aria-label={`${label} ${line.sizeCode} ${box.modelCode} ${box.colorName}: ${pcs ? formatPieces(pcs) : 'none'}`}
+      className={clsx(GRID, 'min-w-[84px] whitespace-nowrap px-2 text-right tabular-nums')}
+    >
+      {pcs ? formatPieces(pcs) : ''}
+    </td>
+  );
+}
+
+/** Excel's formula bar: the selected cell, its value, and "Fill in all" (laptop). */
+function FormulaBar({
+  box,
+  line,
+  field,
+  canWrite,
+  onCommit,
+}: {
+  box: SheetBox | null;
+  line: SheetLine | null;
+  field: Field | null;
+  canWrite: boolean;
+  onCommit: Commit;
+}) {
+  const waiting = box && line && field ? waitingFor(line, field) : 0;
+  const canFill =
+    !!box &&
+    !!line &&
+    !!field &&
+    canWrite &&
+    editable(box, line, field) &&
+    waiting > 0 &&
+    (field === 'back' || field === 'ok' || field === 'packed');
+  return (
+    <div
+      aria-label="Selected cell"
+      className={clsx(
+        GRID,
+        'sticky top-14 z-20 mb-2 flex flex-wrap items-center gap-2 bg-white px-2 py-1',
+      )}
+    >
+      <span className="min-w-[14rem] border-r border-[#d4d4d4] pr-2 text-sm text-gray-600">
+        {box && line && field
+          ? `${FIELD_LABEL[field]} · ${line.sizeCode} · ${box.modelCode} ${box.colorName}${box.contractorName ? ` · ${box.contractorName}` : ''}`
+          : 'Click a cell'}
+      </span>
+      {box && line && field && (
+        <span className="text-base text-gray-900">
+          {display(line, field) || '0'}
+          {field === 'defect' && defectText(line) ? ` (${defectText(line)})` : ''}
+          {waiting > 0 && field !== 'given' && field !== 'rate'
+            ? ` — waiting: ${formatPieces(waiting)}`
+            : ''}
+        </span>
+      )}
+      {canFill && box && line && field && (
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() =>
+            onCommit(box, line, field, totalOf(line, field as Exclude<Field, 'rate'>) + waiting)
+          }
+          aria-label={`All ${FIELD_LABEL[field]} ${line.sizeCode} ${box.modelCode} ${box.colorName}`}
+          className="ml-auto border border-gray-400 bg-[#f2f2f2] px-3 py-1 text-sm font-semibold text-gray-800 hover:bg-gray-200"
+        >
+          Fill in all ({formatPieces(waiting)})
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function SheetGrid({
   boxes,
   canWrite,
+  compact,
   savingKey,
   staff,
   staffFor,
   onStaffChange,
   onCommit,
+  onTap,
   moreFor,
 }: {
   boxes: SheetBox[];
   canWrite: boolean;
+  compact: boolean;
   savingKey: string | null;
   staff: StaffOption[];
   staffFor: (box: SheetBox) => number | null;
   onStaffChange: (box: SheetBox, id: number) => void;
   onCommit: Commit;
+  onTap: (box: SheetBox, line: SheetLine, field: Field) => void;
   moreFor: (box: SheetBox) => ReactNode;
 }) {
   const tableRef = useRef<HTMLTableElement>(null);
-  const [sel, setSel] = useState<{ box: string; source: string; field: Field } | null>(null);
-  const selBox = sel ? (boxes.find((b) => b.key === sel.box) ?? null) : null;
-  const selLine = selBox?.lines.find((l) => l.source === sel?.source) ?? null;
-  let r = 0;
+  const [sel, setSel] = useState<{ source: string; field: Field } | null>(null);
+  const rows = boxes.flatMap((box) => box.lines.map((line, i) => ({ box, line, first: i === 0 })));
+  const selRow = sel ? rows.find((x) => x.line.source === sel.source) : undefined;
+
   return (
     <>
-      <div
-        aria-label="Selected cell"
-        className="sticky top-14 z-20 mb-2 rounded-xl border-2 border-violet-200 bg-white px-3 py-2 shadow-sm"
-      >
-        <SelectionBar
-          box={selBox}
-          line={selLine}
-          field={selLine ? (sel?.field ?? null) : null}
+      {!compact && (
+        <FormulaBar
+          box={selRow?.box ?? null}
+          line={selRow?.line ?? null}
+          field={selRow && sel ? sel.field : null}
           canWrite={canWrite}
           onCommit={onCommit}
         />
-      </div>
-      <div className="overflow-x-auto rounded-2xl border border-gray-300 bg-white">
+      )}
+      {/* relative: anything absolutely positioned inside (screen-reader labels) stays in
+          the scroller — otherwise it escapes the clip and the phone zooms the page out */}
+      <div className="relative overflow-x-auto border-l border-t border-[#d4d4d4] bg-white">
         <table
           ref={tableRef}
           role="grid"
           aria-label="Work register"
-          className="w-full min-w-[960px] border-separate border-spacing-0 text-base"
+          className="w-full border-separate border-spacing-0 text-base"
         >
-          <thead className="sticky top-0 z-10 bg-gray-100">
-            <tr className="text-left text-sm font-bold text-gray-700">
-              <th className="border-b border-r border-gray-300 px-3 py-2">Size</th>
-              {COLS.map((f) => (
-                <th
-                  key={f}
-                  className="w-[11%] border-b border-r border-gray-300 px-2 py-2 text-right"
-                >
-                  {f === 'rate' ? 'Rate /dz' : FIELD_LABEL[f]}
+          <thead>
+            <tr>
+              <th className={clsx(HEAD, 'w-10 text-center')}>#</th>
+              {compact ? (
+                <th className={clsx(HEAD, 'sticky left-0 z-20 text-left')}>Item</th>
+              ) : (
+                <>
+                  <th className={clsx(HEAD, 'w-12')}>Photo</th>
+                  <th className={clsx(HEAD, 'text-left')}>Contractor</th>
+                  <th className={clsx(HEAD, 'text-left')}>Code</th>
+                  <th className={clsx(HEAD, 'text-left')}>Colour</th>
+                  <th className={clsx(HEAD, 'text-left')}>Size</th>
+                </>
+              )}
+              {EDIT_COLS.map((f) => (
+                <th key={f} className={clsx(HEAD, 'text-right')}>
+                  {f === 'rate' ? 'Rate/dz' : FIELD_LABEL[f]}
                 </th>
               ))}
-              <th className="border-b border-gray-300 px-3 py-2">Still open</th>
+              <th className={clsx(HEAD, 'text-right')}>At contractor</th>
+              <th className={clsx(HEAD, 'text-right')}>To check</th>
+              <th className={clsx(HEAD, 'text-right')}>To pack</th>
+              <th className={clsx(HEAD, 'text-left')}>Checked by</th>
+              <th className={clsx(HEAD, 'w-12')}>
+                <span className="sr-only">More</span>
+              </th>
             </tr>
           </thead>
-          {boxes.map((box) => (
-            <tbody
-              key={box.key}
-              aria-label={`${boxTitle(box)} — ${box.contractorName ?? 'opening stock'}${box.done ? ' — all done' : ''}`}
-              className={box.done ? 'bg-emerald-50' : undefined}
-            >
-              <tr>
-                <td
-                  colSpan={COLS.length + 2}
+          <tbody>
+            {rows.map(({ box, line, first }, r) => {
+              const done = line.done;
+              const busy = !done && (line.toCheckPcs > 0 || line.toPackPcs > 0);
+              return (
+                <tr
+                  key={line.source}
+                  aria-label={`${box.modelCode} · ${box.colorName} ${line.sizeCode} — ${box.contractorName ?? 'opening stock'}${done ? ' — done' : ''}`}
                   className={clsx(
-                    'border-b border-t-4 px-3 py-2',
-                    box.done
-                      ? 'border-t-emerald-500 bg-emerald-100'
-                      : 'border-t-gray-300 bg-gray-50',
+                    done && DONE,
+                    first && r > 0 && '[&>*]:border-t-2 [&>*]:border-t-gray-400',
                   )}
                 >
-                  <div className="flex flex-wrap items-center gap-3">
-                    <PhotoThumb src={box.imagePath} title={boxTitle(box)} size={48} />
-                    <div className="min-w-0">
-                      <p className="text-lg font-bold leading-tight text-gray-900">
-                        {boxTitle(box)}
-                      </p>
-                      <p className="text-sm text-gray-700">{boxSubtitle(box)}</p>
-                    </div>
-                    <StatusChips box={box} />
-                    <div className="ml-auto flex items-center gap-2">
-                      {canWrite && !box.done && (
-                        <label className="flex items-center gap-1.5 text-sm text-gray-700">
-                          Checked / packed by
-                          <select
-                            value={staffFor(box) ?? ''}
-                            onChange={(e) => onStaffChange(box, Number(e.target.value))}
-                            className="min-h-[36px] rounded-lg border border-gray-400 bg-white px-2 text-base"
-                          >
-                            {staff.map((s) => (
-                              <option key={s.id} value={s.id}>
-                                {s.name}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      )}
-                      {moreFor(box)}
-                    </div>
-                  </div>
-                </td>
-              </tr>
-              {box.lines.map((line) => {
-                const row = r++;
-                return (
-                  <tr
-                    key={line.source}
-                    className={line.done && !box.done ? 'bg-emerald-50' : undefined}
-                  >
+                  <td className={clsx(GRID, 'bg-[#f2f2f2] text-center text-sm text-gray-500')}>
+                    {r + 1}
+                  </td>
+                  {compact ? (
                     <th
                       scope="row"
-                      className="border-b border-r border-gray-200 px-3 text-left text-base font-bold text-gray-900"
-                    >
-                      {line.sizeCode} {line.done && <span aria-label="done">✅</span>}
-                    </th>
-                    {COLS.map((field, c) => (
-                      <Cell
-                        key={field}
-                        box={box}
-                        line={line}
-                        field={field}
-                        r={row}
-                        c={c}
-                        canWrite={canWrite}
-                        saving={savingKey === `${line.source}|${field}`}
-                        tableRef={tableRef}
-                        onCommit={onCommit}
-                        onSelect={() => setSel({ box: box.key, source: line.source, field })}
-                      />
-                    ))}
-                    <td className="border-b border-gray-200 px-3 py-1.5 text-sm text-gray-700">
-                      {line.done ? (
-                        <span className="font-semibold text-emerald-800">Done</span>
-                      ) : (
-                        <span>
-                          {[
-                            line.withContractorPcs > 0 &&
-                              `${formatPieces(line.withContractorPcs)} with contractor`,
-                            line.toCheckPcs > 0 && `${formatPieces(line.toCheckPcs)} to check`,
-                            line.toPackPcs > 0 && `${formatPieces(line.toPackPcs)} to pack`,
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </span>
+                      className={clsx(
+                        GRID,
+                        'sticky left-0 z-10 px-2 text-left font-normal',
+                        done ? 'bg-[#c6efce]' : 'bg-white',
                       )}
-                      <LineNotes line={line} />
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          ))}
+                    >
+                      <span className="block whitespace-nowrap font-semibold">
+                        {box.modelCode} {box.colorName} {line.sizeCode}
+                      </span>
+                      <span className="block whitespace-nowrap text-sm">
+                        {box.contractorName ?? 'Opening stock'}
+                      </span>
+                    </th>
+                  ) : (
+                    <>
+                      <td className={clsx(GRID, 'px-1 text-center')}>
+                        {first && (
+                          <PhotoThumb
+                            src={box.imagePath}
+                            title={`${box.modelCode} ${box.colorName}`}
+                            size={32}
+                          />
+                        )}
+                      </td>
+                      <td className={clsx(GRID, 'whitespace-nowrap px-2')}>
+                        {box.contractorName ?? 'Opening stock'}
+                      </td>
+                      <td className={clsx(GRID, 'whitespace-nowrap px-2')}>{box.modelCode}</td>
+                      <td className={clsx(GRID, 'whitespace-nowrap px-2')}>{box.colorName}</td>
+                      <th scope="row" className={clsx(GRID, 'px-2 text-left font-normal')}>
+                        {line.sizeCode}
+                      </th>
+                    </>
+                  )}
+                  {EDIT_COLS.map((field, c) => (
+                    <Cell
+                      key={field}
+                      box={box}
+                      line={line}
+                      field={field}
+                      r={r}
+                      c={c}
+                      canWrite={canWrite}
+                      compact={compact}
+                      saving={savingKey === `${line.source}|${field}`}
+                      selected={sel?.source === line.source && sel.field === field}
+                      tableRef={tableRef}
+                      onCommit={onCommit}
+                      onSelect={() => setSel({ source: line.source, field })}
+                      onTap={() => onTap(box, line, field)}
+                    />
+                  ))}
+                  <Info label="At contractor" line={line} box={box} pcs={line.withContractorPcs} />
+                  <Info label="To check" line={line} box={box} pcs={line.toCheckPcs} />
+                  <Info label="To pack" line={line} box={box} pcs={line.toPackPcs} />
+                  <td className={clsx(GRID, 'px-1')}>
+                    {canWrite && busy ? (
+                      <select
+                        aria-label={`Checked by ${line.sizeCode} ${box.modelCode} ${box.colorName}`}
+                        value={staffFor(box) ?? ''}
+                        onChange={(e) => onStaffChange(box, Number(e.target.value))}
+                        className="w-full min-w-[7rem] bg-transparent px-1 py-1 text-base"
+                      >
+                        {staff.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span className="px-1">{box.lastStaffName ?? ''}</span>
+                    )}
+                  </td>
+                  <td className={clsx(GRID, 'px-1 text-center')}>{first && moreFor(box)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
         </table>
       </div>
     </>

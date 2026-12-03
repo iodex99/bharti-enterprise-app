@@ -1,77 +1,19 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { formatBusinessDate, formatPieces, label as enumLabel } from '@shared';
 import { Modal } from '../../components/ui';
-import type { SheetBox, SheetLine } from './types';
-
-/** What is still open on a box, in plain words — or the green "All done". */
-export function StatusChips({ box }: { box: SheetBox }) {
-  if (box.done) {
-    return (
-      <span className="inline-flex items-center rounded-full bg-emerald-600 px-3 py-1 text-base font-bold text-white">
-        ✅ All done
-      </span>
-    );
-  }
-  return (
-    <span className="flex flex-wrap gap-1.5">
-      {box.withContractorPcs > 0 && (
-        <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-sm font-semibold text-amber-900">
-          🧵 {formatPieces(box.withContractorPcs)} with {box.contractorName ?? 'contractor'}
-        </span>
-      )}
-      {box.toCheckPcs > 0 && (
-        <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-sm font-semibold text-sky-900">
-          🔍 {formatPieces(box.toCheckPcs)} to check
-        </span>
-      )}
-      {box.toPackPcs > 0 && (
-        <span className="rounded-full bg-violet-100 px-2.5 py-0.5 text-sm font-semibold text-violet-900">
-          📦 {formatPieces(box.toPackPcs)} to pack
-        </span>
-      )}
-      {box.closed && (
-        <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-sm font-semibold text-red-800">
-          Closed — rest written off
-        </span>
-      )}
-    </span>
-  );
-}
-
-/** Small print under a line: why Defects is what it is, bundles, unstitched, write-offs. */
-export function LineNotes({ line }: { line: SheetLine }) {
-  const notes: string[] = [];
-  const reasons = Object.entries(line.defectsByReason).filter(([, q]) => q > 0);
-  if (reasons.length > 0) {
-    notes.push(
-      `Defects: ${reasons.map(([r, q]) => `${formatPieces(q)} ${enumLabel(r).toLowerCase()}`).join(', ')}`,
-    );
-  }
-  if (line.unstitchedPcs > 0)
-    notes.push(`${formatPieces(line.unstitchedPcs)} came back unstitched`);
-  if (line.writtenOffPcs > 0) notes.push(`${formatPieces(line.writtenOffPcs)} written off`);
-  if (line.keptAsidePcs > 0)
-    notes.push(`${formatPieces(line.keptAsidePcs)} kept aside to pack later`);
-  if (line.packLostPcs > 0) notes.push(`${formatPieces(line.packLostPcs)} lost at packing`);
-  if (notes.length === 0) return null;
-  return <p className="text-sm text-gray-600">{notes.join(' · ')}</p>;
-}
+import type { SheetBox } from './types';
 
 export function boxTitle(box: SheetBox): string {
   return `${box.modelCode} · ${box.colorName}`;
 }
 
-export function boxSubtitle(box: SheetBox): string {
-  return box.contractorName
-    ? `${box.contractorName} · given ${formatBusinessDate(box.date)}`
-    : `Opening stock · ${formatBusinessDate(box.date)}`;
-}
+const ITEM =
+  'flex min-h-[48px] w-full items-center border border-[#d4d4d4] bg-white px-3 text-left text-base text-gray-900 hover:bg-[#f2f2f2] disabled:text-gray-400';
 
 /**
- * "⋯ More" for a box: the rarer actions, in big plain buttons — give more of the same,
- * cloth returned unstitched, the full record (corrections), and closing a job whose
- * goods are lost.
+ * "⋯" at the start of a job's rows: the rarer actions, as a plain list — give more of
+ * the same, cloth returned unstitched, the full record (corrections), and closing a job
+ * whose goods are lost.
  */
 export function BoxMore({
   box,
@@ -91,54 +33,53 @@ export function BoxMore({
   onCloseJob: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const item =
-    'flex min-h-[52px] w-full items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 text-left text-base font-semibold text-gray-800 hover:bg-gray-50';
   const act = (fn: () => void) => () => {
     setOpen(false);
     fn();
   };
+  const who = box.contractorName ?? 'Opening stock';
   return (
     <>
       <button
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`More for ${boxTitle(box)}`}
-        className="min-h-[44px] rounded-lg border border-gray-300 bg-white px-3 text-base font-semibold text-gray-700 hover:bg-gray-50"
+        className="min-h-[32px] min-w-[32px] border border-[#d4d4d4] bg-[#f2f2f2] px-2 text-base leading-none text-gray-700 hover:bg-gray-200"
       >
-        ⋯ More
+        ⋯
       </button>
       {open && (
-        <Modal title={boxTitle(box)} open onClose={() => setOpen(false)}>
-          <div className="space-y-2">
+        <Modal
+          title={`${box.modelCode} ${box.colorName} — ${who}`}
+          open
+          onClose={() => setOpen(false)}
+        >
+          <div className="space-y-1">
             {canWrite && box.jobCardId != null && (
               <button
                 type="button"
-                className={item}
+                className={ITEM}
                 onClick={act(onGiveMore)}
                 disabled={!hasCutStock}
               >
-                <span aria-hidden>➕</span>
                 {hasCutStock
-                  ? `Give more ${box.modelCode} ${box.colorName} to ${box.contractorName}`
+                  ? `Give more ${box.modelCode} ${box.colorName} to ${who}`
                   : `No cut ${box.modelCode} ${box.colorName} left to give`}
               </button>
             )}
             {canWrite && box.jobCardId != null && box.withContractorPcs > 0 && !box.closed && (
-              <button type="button" className={item} onClick={act(onUnstitched)}>
-                <span aria-hidden>↩️</span>
+              <button type="button" className={ITEM} onClick={act(onUnstitched)}>
                 Cloth came back without stitching
               </button>
             )}
             <Link
-              className={item}
+              className={ITEM}
               to={box.jobCardId != null ? `/jobs?open=${box.jobCardId}` : '/checking'}
             >
-              <span aria-hidden>📄</span>
               Full details / correct a mistake ({box.docNo})
             </Link>
             {isAdmin && box.jobCardId != null && box.withContractorPcs > 0 && !box.closed && (
-              <button type="button" className={`${item} text-red-700`} onClick={act(onCloseJob)}>
-                <span aria-hidden>🛑</span>
+              <button type="button" className={`${ITEM} text-red-700`} onClick={act(onCloseJob)}>
                 Contractor lost the rest — close this job
               </button>
             )}

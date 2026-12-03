@@ -5,6 +5,11 @@ commit messages; this file is the human-curated history.
 
 ## Unreleased
 
+- 2026-12-03 — **The Work Register now looks like plain Excel.** One sheet on laptop and
+  phone: gridlines, a grey header, a row per size, the row turns light green (Excel's
+  "Good" style) when done. Laptop: type the new total, Enter; "Fill in all" in the bar
+  above. Phone: same sheet, slide sideways, tap a cell for a plain number pad. Show:
+  Pending / Done / All. No cards, coloured chips or emoji. ADR-056 (revised).
 - 2026-12-02 — **Work Register: everything after cutting in one sheet.** Cut goods wait
   under "Cut and ready to give out"; giving them to a contractor makes a box (contractor
   + code + colour) with a line per size and the running totals Given · Back · Defects ·

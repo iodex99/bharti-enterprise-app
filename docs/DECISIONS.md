@@ -302,6 +302,15 @@ One line per locked decision; expand only when the reasoning is non-obvious.
   bar above the sheet, never in a cell, so a click or double-click can't record anything);
   phone = one card per box with five big tiles per size. Job Records / Checking Records
   stay as the detail screens (corrections, bundles, history).
+  **Revised 2026-12-03 (owner: "it should look like excel only, very plain and simple"):**
+  the register is ONE plain spreadsheet on every screen — gridlines, grey header, a row
+  per size (contractor, code, colour, size repeated per row), Excel's "Good" green
+  (#C6EFCE / #006100) on a finished row, a formula bar with "Fill in all" on laptops;
+  no cards, chips or emoji. Phones get the same sheet (sideways scroll, first column
+  pinned); tapping a cell opens a plain total editor (now / waiting / new total + number
+  pad). Filters are a Show select (Pending / Done / All); cut goods are a small table.
+  The scroller is `relative` so absolutely-positioned bits (sr-only labels) cannot escape
+  its clip and make a phone zoom the page out.
 - **ADR-055** **Made for older, non-technical users** (owner, 2026-12-01: "the users are
   old and don't have a great sense of technology"). Home is a grid of big task buttons in
   the order goods move (Cloth Bought → Cutting → Contractor Work → Checking & Packing →

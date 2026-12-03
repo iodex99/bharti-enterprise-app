@@ -129,19 +129,19 @@ export function GiveModal({
             <p className="text-base font-semibold text-gray-800">How many of each size?</p>
             <button
               type="button"
-              className="min-h-[44px] rounded-lg border-2 border-emerald-500 bg-emerald-50 px-3 text-base font-bold text-emerald-800"
+              className="min-h-[40px] border border-[#bfbfbf] bg-[#f2f2f2] px-3 text-base text-gray-900"
               onClick={() => {
                 setQty(Object.fromEntries(group.sizes.map((s) => [s.sizeId, s.availablePcs])));
                 setRev((r) => r + 1);
               }}
             >
-              ✓ Give all
+              Give all
             </button>
           </div>
           {group.sizes.map((s) => (
-            <div key={s.sizeId} className="rounded-xl border border-gray-200 p-3">
+            <div key={s.sizeId} className="border border-[#d4d4d4] p-2">
               <div className="mb-2 flex items-baseline justify-between gap-2">
-                <span className="text-lg font-bold text-gray-900">{s.sizeCode}</span>
+                <span className="text-base font-semibold text-gray-900">{s.sizeCode}</span>
                 <span className="text-sm text-gray-600">{formatPieces(s.availablePcs)} cut</span>
               </div>
               <DzPcInput

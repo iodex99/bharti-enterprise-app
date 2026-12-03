@@ -9,7 +9,7 @@ import {
   qtyToText,
 } from '@shared';
 import clsx from 'clsx';
-import { Button, ErrorText, Modal, PhotoThumb } from '../../components/ui';
+import { Button, ErrorText, Modal } from '../../components/ui';
 import { MoneyInput } from '../../components/inputs';
 import { type SaveError, toSaveError, useSaveCell } from './save';
 import {
@@ -33,17 +33,29 @@ const DEFECT_WORDS: Record<string, string> = {
   other: 'Other',
 };
 
+const KEY =
+  'min-h-[52px] border border-[#bfbfbf] bg-white text-2xl text-gray-900 active:bg-[#f2f2f2] disabled:text-gray-300';
+
 /**
- * The phone number pad (ADR-056): digits build the dozens; "+ pieces" starts the loose
- * pieces — exactly "10-6" in the register's typing, without needing a dash key that a
- * phone's number keyboard does not have.
+ * The phone number pad (ADR-056): digits are dozens; "+ pc" starts the loose pieces —
+ * "10-6" in the register's typing, without a dash key, which phone keyboards lack.
+ * `fresh`: the first key typed replaces what is shown, like typing over an Excel cell.
  */
-export function Keypad({ text, onText }: { text: string; onText: (t: string) => void }) {
-  const hasPc = text.includes('-');
+export function Keypad({
+  text,
+  fresh,
+  onText,
+}: {
+  text: string;
+  fresh: boolean;
+  onText: (t: string) => void;
+}) {
+  const base = fresh ? '' : text;
+  const hasPc = base.includes('-');
   const press = (k: string) => {
-    if (k === 'back') return onText(text.slice(0, -1));
-    if (k === 'pc') return hasPc ? undefined : onText(`${text === '' ? '0' : text}-`);
-    const [dz, pc] = text.split('-');
+    if (k === 'back') return onText(base.slice(0, -1));
+    if (k === 'pc') return hasPc ? undefined : onText(`${base === '' ? '0' : base}-`);
+    const [dz, pc] = base.split('-');
     if (hasPc) {
       const next = `${pc ?? ''}${k}`;
       if (Number(next) > 11 || next.length > 2) return;
@@ -54,7 +66,7 @@ export function Keypad({ text, onText }: { text: string; onText: (t: string) => 
   };
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'pc', '0', 'back'];
   return (
-    <div className="grid grid-cols-3 gap-2" role="group" aria-label="Number pad">
+    <div className="grid grid-cols-3" role="group" aria-label="Number pad">
       {keys.map((k) => (
         <button
           key={k}
@@ -62,32 +74,16 @@ export function Keypad({ text, onText }: { text: string; onText: (t: string) => 
           onClick={() => press(k)}
           disabled={k === 'pc' && hasPc}
           aria-label={k === 'pc' ? 'Add loose pieces' : k === 'back' ? 'Delete' : k}
-          className={clsx(
-            'min-h-[56px] rounded-xl border text-2xl font-bold active:bg-violet-100 disabled:opacity-40',
-            k === 'pc' || k === 'back'
-              ? 'border-gray-300 bg-gray-100 text-lg text-gray-700'
-              : 'border-gray-300 bg-white text-gray-900',
-          )}
+          className={clsx(KEY, (k === 'pc' || k === 'back') && 'bg-[#f2f2f2] text-lg')}
         >
-          {k === 'pc' ? '+ pieces' : k === 'back' ? '⌫' : k}
+          {k === 'pc' ? '+ pc' : k === 'back' ? '⌫' : k}
         </button>
       ))}
     </div>
   );
 }
 
-/** "10-6" → "10 dozen 6 pieces", for the big display above the pad. */
-function spoken(text: string): string {
-  if (text === '') return '—';
-  const [dz, pc] = text.split('-');
-  const d = Number(dz || 0);
-  const parts = [];
-  if (d > 0 || pc === undefined) parts.push(`${d} dozen`);
-  if (pc !== undefined) parts.push(`${pc === '' ? '…' : pc} pieces`);
-  return parts.join(' ');
-}
-
-function ReasonButtons({
+function ReasonList({
   reasons,
   words,
   value,
@@ -101,7 +97,7 @@ function ReasonButtons({
   label: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+    <div role="radiogroup" aria-label={label} className="grid grid-cols-2 sm:grid-cols-3">
       {reasons.map((r) => (
         <button
           key={r}
@@ -110,12 +106,13 @@ function ReasonButtons({
           aria-checked={value === r}
           onClick={() => onChange(r)}
           className={clsx(
-            'min-h-[52px] rounded-xl border-2 px-3 text-base font-semibold',
+            'min-h-[48px] border px-2 text-base',
             value === r
-              ? 'border-violet-600 bg-violet-600 text-white'
-              : 'border-gray-300 bg-white text-gray-800',
+              ? 'border-[#217346] bg-[#e2efda] font-semibold text-gray-900'
+              : 'border-[#bfbfbf] bg-white text-gray-800',
           )}
         >
+          {value === r ? '● ' : ''}
           {words?.[r] ?? enumLabel(r)}
         </button>
       ))}
@@ -123,19 +120,10 @@ function ReasonButtons({
   );
 }
 
-const QUESTION: Record<Field, string> = {
-  rate: 'Rate per dozen',
-  given: 'How many were given in total?',
-  back: 'How many came back now?',
-  defect: 'How many have a defect now?',
-  ok: 'How many passed checking now?',
-  packed: 'How many were packed now?',
-};
-
 /**
- * One cell, entered on a phone (or from a laptop menu): a question in plain words, what
- * is there now, a one-tap "all of it", the number pad, and — only where needed — who did
- * it and why. The amount typed is what happened NOW; the new total is sent.
+ * Editing one cell on a phone, Excel-style: the cell shows its total, you type the NEW
+ * total on the number pad (or press "All" to add everything waiting), and — only where
+ * needed — what was wrong and who did it.
  */
 export function EntrySheet({
   box,
@@ -159,7 +147,6 @@ export function EntrySheet({
   onClose: () => void;
 }) {
   const save = useSaveCell();
-  const isTotal = field === 'given';
   const current =
     field === 'rate'
       ? 0
@@ -167,44 +154,39 @@ export function EntrySheet({
         ? line.unstitchedPcs
         : totalOf(line, field as Exclude<Field, 'rate'>);
   const waiting = unstitched ? line.withContractorPcs : waitingFor(line, field);
-  const [text, setText] = useState(isTotal ? qtyToText(current) : '');
+  const [text, setText] = useState(current ? qtyToText(current) : '');
+  const [fresh, setFresh] = useState(true);
   const [rate, setRate] = useState<number | null>(line.ratePaisePerDozen);
   const [reason, setReason] = useState<string | null>(null);
   const [staffId, setStaffId] = useState<number | null>(defaultStaffId ?? staff[0]?.id ?? null);
   const [error, setError] = useState<SaveError | null>(null);
   const [excessReason, setExcessReason] = useState<string | null>(null);
 
-  const amount = text === '' ? null : parseQtyText(text);
+  const total = text === '' ? 0 : parseQtyText(text);
+  const added = total == null ? 0 : total - current;
   const needsStaff = field === 'ok' || field === 'defect' || field === 'packed';
-  const who = box.contractorName ?? 'the contractor';
-  const title = `${unstitched ? 'Came back unstitched' : FIELD_LABEL[field]} — ${box.modelCode}-${line.sizeCode} ${box.colorName}`;
-
-  const target = field === 'rate' ? (rate ?? 0) : isTotal ? (amount ?? 0) : current + (amount ?? 0);
-  const tooMuch =
-    amount != null &&
-    !isTotal &&
-    (field === 'ok' || field === 'defect' || field === 'packed') &&
-    amount > waiting;
+  const label = unstitched ? 'Returned unstitched' : FIELD_LABEL[field];
+  const capped = field === 'ok' || field === 'defect' || field === 'packed';
+  const tooMuch = capped && added > waiting;
 
   const submit = () => {
     setError(null);
-    if (field !== 'rate' && (amount == null || amount <= 0)) {
-      setError({ message: 'Type how many first.' });
-      return;
+    if (field !== 'rate') {
+      if (total == null) return setError({ message: 'Type a number.' });
+      if (total < current) {
+        return setError({
+          message: `It is already ${formatPieces(current)} — it can only go up. To correct a mistake, ask the Admin.`,
+        });
+      }
+      if (total === current) return onClose();
     }
-    if (field === 'defect' && !reason) {
-      setError({ message: 'Tap what was wrong with them.' });
-      return;
-    }
-    if (needsStaff && !staffId) {
-      setError({ message: 'Pick who did it.' });
-      return;
-    }
+    if (field === 'defect' && !reason) return setError({ message: 'Pick what was wrong.' });
+    if (needsStaff && !staffId) return setError({ message: 'Pick who did it.' });
     save.mutate(
       {
         line,
         field,
-        value: target,
+        value: field === 'rate' ? (rate ?? 0) : (total ?? 0),
         date,
         staffId,
         reason,
@@ -222,110 +204,112 @@ export function EntrySheet({
   };
 
   return (
-    <Modal title={title} open onClose={onClose}>
+    <Modal
+      title={`${label} — ${box.modelCode} ${box.colorName} ${line.sizeCode}`}
+      open
+      onClose={onClose}
+    >
       <form
         onSubmit={(e) => {
           e.preventDefault();
           submit();
         }}
-        className="space-y-4"
+        className="space-y-3"
       >
-        <div className="flex items-center gap-3">
-          <PhotoThumb src={box.imagePath} title={`${box.modelCode} ${box.colorName}`} size={56} />
-          <div className="min-w-0 text-base">
-            <p className="font-bold text-gray-900">
-              {box.modelCode}-{line.sizeCode} · {box.colorName}
-            </p>
-            <p className="text-gray-600">{box.contractorName ?? 'Opening stock'}</p>
-          </div>
-        </div>
-
-        {field !== 'rate' && (
-          <p className="rounded-xl bg-gray-100 px-3 py-2 text-base text-gray-800">
-            {unstitched ? 'Returned unstitched so far' : `${FIELD_LABEL[field]} so far`}:{' '}
-            <b>{formatPieces(current)}</b>
-            {waiting > 0 && !isTotal && (
-              <>
-                {' · '}
-                {field === 'back' || unstitched
-                  ? `still with ${who}`
-                  : field === 'packed'
-                    ? 'checked, waiting to pack'
-                    : 'waiting to be checked'}
-                : <b>{formatPieces(waiting)}</b>
-              </>
-            )}
-          </p>
-        )}
+        <p className="text-base text-gray-700">{box.contractorName ?? 'Opening stock'}</p>
 
         {field === 'rate' ? (
           <div>
-            <p className="mb-2 text-lg font-bold text-gray-900">{QUESTION.rate} (₹)</p>
+            <p className="mb-1 text-base font-semibold text-gray-900">Rate per dozen (₹)</p>
             <MoneyInput paise={rate} onChange={setRate} placeholder="e.g. 40" />
-            <p className="mt-1 text-sm text-gray-600">
-              Changing the rate re-works what {who} is owed for this size.
-            </p>
           </div>
         ) : (
-          <div>
-            <p className="mb-2 text-lg font-bold text-gray-900">
-              {unstitched ? 'How many came back without stitching?' : QUESTION[field]}
-            </p>
-            {!isTotal && waiting > 0 && (
+          <>
+            <table className="w-full border-collapse text-base">
+              <tbody>
+                <tr>
+                  <th className="w-1/2 border border-[#d4d4d4] bg-[#f2f2f2] px-2 py-1 text-left font-normal">
+                    {label} now
+                  </th>
+                  <td className="border border-[#d4d4d4] px-2 py-1 text-right">
+                    {current ? formatPieces(current) : '0'}
+                  </td>
+                </tr>
+                {waiting > 0 && field !== 'given' && (
+                  <tr>
+                    <th className="border border-[#d4d4d4] bg-[#f2f2f2] px-2 py-1 text-left font-normal">
+                      Waiting
+                    </th>
+                    <td className="border border-[#d4d4d4] px-2 py-1 text-right">
+                      {formatPieces(waiting)}
+                    </td>
+                  </tr>
+                )}
+                <tr>
+                  <th className="border border-[#d4d4d4] bg-[#f2f2f2] px-2 py-1 text-left font-semibold">
+                    New total
+                  </th>
+                  <td
+                    aria-live="polite"
+                    aria-label="New total"
+                    className={clsx(
+                      'border-2 px-2 py-1 text-right text-xl font-semibold',
+                      tooMuch || total == null ? 'border-red-500 text-red-700' : 'border-[#217346]',
+                    )}
+                  >
+                    {total == null ? text : total ? formatPieces(total) : '0'}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            {waiting > 0 && field !== 'given' && field !== 'defect' && (
               <button
                 type="button"
-                onClick={() => setText(qtyToText(waiting))}
-                className="mb-3 min-h-[52px] w-full rounded-xl border-2 border-emerald-500 bg-emerald-50 px-3 text-lg font-bold text-emerald-800 active:bg-emerald-100"
+                onClick={() => {
+                  setText(qtyToText(current + waiting));
+                  setFresh(false);
+                }}
+                className="min-h-[48px] w-full border border-[#bfbfbf] bg-[#f2f2f2] text-base font-semibold text-gray-900"
               >
-                ✓ All of it — {formatPieces(waiting)}
+                All — makes it {formatPieces(current + waiting)}
               </button>
             )}
-            <p
-              aria-live="polite"
-              className={clsx(
-                'mb-3 rounded-xl border-2 px-3 py-3 text-center text-2xl font-bold',
-                tooMuch ? 'border-red-400 text-red-700' : 'border-violet-300 text-gray-900',
-              )}
-            >
-              {spoken(text)}
-            </p>
-            <Keypad text={text} onText={setText} />
+            <Keypad
+              text={text}
+              fresh={fresh}
+              onText={(t) => {
+                setText(t);
+                setFresh(false);
+              }}
+            />
             {tooMuch && (
-              <p className="mt-2 text-base font-semibold text-red-700">
-                Only {formatPieces(waiting)} is waiting here.
-              </p>
+              <p className="text-base text-red-700">Only {formatPieces(waiting)} is waiting.</p>
             )}
-          </div>
+          </>
         )}
 
         {field === 'defect' && (
           <div>
-            <p className="mb-2 text-lg font-bold text-gray-900">What was wrong?</p>
-            <ReasonButtons
+            <p className="mb-1 text-base font-semibold text-gray-900">What was wrong?</p>
+            <ReasonList
               label="What was wrong"
               reasons={CHECK_REJECTION_REASONS}
               words={DEFECT_WORDS}
               value={reason}
               onChange={setReason}
             />
-            {box.contractorName && (
-              <p className="mt-2 text-sm text-gray-600">
-                Defective pieces go back to {who} to fix (not paid until fixed). Missing pieces are
-                cut from their pay.
-              </p>
-            )}
           </div>
         )}
 
         {needsStaff && (
           <label className="block">
-            <span className="mb-1 block text-base font-semibold text-gray-800">
+            <span className="mb-1 block text-base font-semibold text-gray-900">
               {field === 'packed' ? 'Packed by' : 'Checked by'}
             </span>
             <select
               value={staffId ?? ''}
               onChange={(e) => setStaffId(Number(e.target.value) || null)}
-              className="min-h-[48px] w-full rounded-lg border border-gray-400 bg-white px-3 text-base"
+              className="min-h-[48px] w-full border border-[#bfbfbf] bg-white px-2 text-base"
             >
               {staff.length === 0 && <option value="">— add checkers in Names & lists —</option>}
               {staff.map((s) => (
@@ -338,9 +322,9 @@ export function EntrySheet({
         )}
 
         {error?.needReason && (
-          <div className="rounded-xl border-2 border-amber-400 bg-amber-50 p-3">
-            <p className="mb-2 text-base font-bold text-amber-900">{error.message}</p>
-            <ReasonButtons
+          <div className="border border-[#d4d4d4] p-2">
+            <p className="mb-1 text-base font-semibold text-gray-900">{error.message}</p>
+            <ReasonList
               label="Why did more come back"
               reasons={JOB_DISCREPANCY_REASONS}
               value={excessReason}
@@ -354,10 +338,8 @@ export function EntrySheet({
           {save.isPending
             ? 'Saving…'
             : field === 'rate'
-              ? `Save rate${rate != null ? ` — ${formatPaise(rate)}/dz` : ''}`
-              : amount != null && amount > 0
-                ? `Save — ${unstitched ? 'unstitched' : FIELD_LABEL[field]} becomes ${formatPieces(target)}`
-                : 'Save'}
+              ? `Save${rate != null ? ` — ${formatPaise(rate)}/dz` : ''}`
+              : 'Save'}
         </Button>
       </form>
     </Modal>
@@ -382,14 +364,14 @@ export function ReasonDialog({
   return (
     <Modal title={title} open onClose={onClose}>
       <form
-        className="space-y-4"
+        className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
           if (reason) onPick(reason);
         }}
       >
         <p className="text-base text-gray-800">{message}</p>
-        <ReasonButtons
+        <ReasonList
           label={kind === 'defect' ? 'What was wrong' : 'Why did more come back'}
           reasons={kind === 'defect' ? CHECK_REJECTION_REASONS : JOB_DISCREPANCY_REASONS}
           words={kind === 'defect' ? DEFECT_WORDS : undefined}

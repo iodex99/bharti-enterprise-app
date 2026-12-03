@@ -116,59 +116,53 @@ given to a contractor, the entry can be **edited** (the batch number stays the s
 The cut pieces appear in **Inventory → Cut Cloth** under their size-code.
 
 ### 3. The Work Register — everything after cutting, in one sheet
-**Work Register** (menu, Home, or the 📒 tab at the bottom of a phone) is where all the
-daily work after cutting is written down — like a paper register, but it adds up by itself.
+**Work Register** (menu, Home, or **Register** at the bottom of a phone) is a plain
+spreadsheet, like Excel: grey gridlines, a header row, and **one row per size of each job**
+given to a contractor (contractor + code + colour + size). The columns:
 
-**One box per job**: a contractor + a code + a colour (for example *Rafiq · 315 Maroon*).
-Inside the box, one line per size, each with five numbers:
+| Rate/dz | Given | Back | Defects | OK | Packed | At contractor | To check | To pack | Checked by |
+|---|---|---|---|---|---|---|---|---|---|
+| contractor's rate | given to the contractor | stitched pieces back | found wrong by the checker | passed checking | packed | still with the contractor | back, not checked yet | checked, not packed yet | who checked / packs |
 
-| Given | Back | Defects | OK | Packed |
-|---|---|---|---|---|
-| pieces given to the contractor | stitched pieces that came back | pieces the checker found wrong | pieces that passed checking | pieces packed |
+When nothing is left at the contractor, to check or to pack, **the row turns green**. The
+**Show** box at the top picks **Pending** (rows still open), **Done** or **All**; **Find**
+searches contractor, code or colour. Finished rows drop off about 45 days after their last
+entry — they stay in the records for good.
 
-At the top of each box it says what is still open — **🧵 with the contractor**, **🔍 to
-check**, **📦 to pack**. When everything given has come back, been checked and been packed,
-**the box turns green ✅ All done**. Finished boxes leave the "Needs work" list (tap **✅
-Done** to see them) and drop off the register about 45 days after their last entry — they
-stay in the records for good.
+**Giving goods out:** **Cut — ready to give out** (a small table at the top; on a phone tap
+it to open) lists cut goods by code and colour. **Give to a contractor** → pick the
+contractor (their usual rate is filled in) → **Give all** or type how many of each size →
+save; new rows appear. To give more of the same later: **⋯** at the start of the job's rows
+→ **Give more**.
 
-**Giving goods out:** cut goods appear at the top under **✂️ Cut and ready to give out**.
-Tap **Give to a contractor**, pick the contractor (their usual rate is filled in), tap
-**✓ Give all** or type how many of each size, and save — a new box appears.
-To give more of the same code later, use **⋯ More → Give more** on the box.
+**On a laptop:** click a cell and type the **new total**: `10` = 10 dozen, `10-6` = 10 dozen
+6 pieces, `0-8` = 8 pieces. **Enter** saves and moves down, **Esc** cancels, arrow keys
+move. The bar above the sheet shows the selected cell; **Fill in all** there (or the **+**
+key) adds everything that is waiting. Clicking a cell never saves anything by itself.
 
-**Writing numbers in — on a phone:** tap a number tile. The tile for the next step is lit
-in yellow. A window opens asking a plain question (*How many came back now?*), with the
-number pad: digits are dozens, **+ pieces** adds loose pieces (so `4`, `+ pieces`, `6` =
-4 dozen 6 pieces). **✓ All of it** fills in everything that is waiting in one tap.
-
-**Writing numbers in — on a laptop:** it is a spreadsheet. Click a cell and type the
-**new total**: `10` = 10 dozen, `10-6` = 10 dozen 6 pieces, `0-8` = 8 pieces. **Enter**
-saves and moves down, **Esc** cancels, arrow keys move. The bar above the sheet shows the
-selected cell and a **✓ Fill in all** button (or press **+**). Clicking a cell never saves
-anything by itself.
+**On a phone:** the same sheet — slide it sideways; the first column stays put. **Tap a
+cell**: a small window shows what it is now, what is waiting, and the **New total**, with a
+number pad (digits are dozens, **+ pc** adds loose pieces). **All** fills in everything
+waiting. Then **Save**.
 
 **What each number does:**
-- **Back** — if more comes back than the contractor had, the app asks why first.
-  Cloth that came back *without* stitching: **⋯ More → Cloth came back without stitching**.
+- **Back** — if more comes back than the contractor had, the app asks why first. Cloth that
+  came back *without* stitching: **⋯ → Cloth came back without stitching**.
 - **Defects** — always asks *what was wrong* (stitching, elastic, colour, damaged, missing,
   other). Defective pieces **go back to the same contractor to fix** and are not paid until
-  they come back fixed; **missing** pieces are cut from the contractor's pay. The box shows
-  them as "with the contractor" again until they return.
-- **OK** and **Defects** together are the checking. **Packed** puts goods into finished stock.
-- **Who checked / packed** is filled in with whoever checked that box last (on a laptop
-  it's the *Checked / packed by* box; on a phone it's in the window). Their pay per dozen
-  is worked out as before.
-- **Given** can be changed until anything comes back; the **rate** any time (tap the
-  ₹/dz on a phone).
-- A number can only go **up** in the register. To correct a mistake, the Admin uses
-  **⋯ More → Full details** (the job's record) — that is where corrections and voids live.
+  they come back fixed (the row shows them under *At contractor* again); **missing** pieces
+  are cut from the contractor's pay.
+- **Checked by** is filled in with whoever checked that job last; their pay per dozen is
+  worked out as before. The packer is the same person unless changed.
+- **Given** can be changed until anything comes back; the **rate** any time.
+- Numbers only go **up** in the register. To correct a mistake the Admin uses **⋯ → Full
+  details** (the job's record), where corrections and voids live.
 
 **The date:** every entry gets the date shown at the top (today). To write up an earlier
-day, change it there — the bar turns yellow so nobody backdates by accident.
+day, change it there — it says **not today** in red so nobody backdates by accident.
 
-The older detailed screens are still there under **Look up → Job Records** and
-**Checking Records** (history, corrections, bundles kept aside, opening stock).
+The older detailed screens are still there under **Look up → Job Records** and **Checking
+Records** (history, corrections, bundles kept aside, pieces lost while packing).
 
 ### 3a. Job Records (the detail behind the register)
 **Production → Job Work → + Issue goods.** Pick the contractor; add lines by **code,
