@@ -1,32 +1,19 @@
-import type { ReactNode } from 'react';
 import { formatPieces, label as enumLabel } from '@shared';
 import clsx from 'clsx';
-import { PhotoThumb } from '../../components/ui';
 import type { SheetBox, SheetLine } from './types';
 
 /**
- * One job worker's sheet (owner's note, 2026-12-05): plain Excel — gridlines, a grey
- * header row, a row per size: Qty (given) · Recd · Defect · Packed · Still open. The
- * dates are asked in the windows and kept out of the sheet. A finished row gets Excel's
- * "Good" style (light green fill, dark green text).
+ * ONE JOB = ONE BLOCK (owner, 2026-12-05: "grid view … boxes like calendar blocks"). A
+ * job worker's work on a cloth is laid out like the days of a calendar — equal blocks
+ * side by side — each with three parts: Allotted across the top, Received and Defects
+ * side by side below. The whole block turns green (Excel's "Good" colours) once the job is
+ * complete — everything back, defects come back fixed, good pieces packed; until then it
+ * stays white. Dates, checker, packer and rates are asked in the entry windows.
  */
-
-const GRID = 'border-b border-r border-[#d4d4d4]';
-const HEAD = `${GRID} whitespace-nowrap bg-[#f2f2f2] px-2 py-1 font-semibold text-gray-700`;
-const DONE = 'bg-[#c6efce] text-[#006100]';
 
 export type Open = 'given' | 'receive' | 'packed';
 
-type Col = { label: string; value: (l: SheetLine) => number | null; open: Open };
-
-const COLS: Col[] = [
-  { label: 'Qty', value: (l) => l.givenPcs, open: 'given' },
-  { label: 'Recd', value: (l) => l.backPcs, open: 'receive' },
-  { label: 'Defect', value: (l) => l.defectPcs, open: 'receive' },
-  { label: 'Packed', value: (l) => l.packedPcs, open: 'packed' },
-];
-
-/** Why the Defect cell says what it says (tooltip). */
+/** Why the Defects number says what it says (tooltip). */
 function defectText(line: SheetLine): string {
   return Object.entries(line.defectsByReason)
     .filter(([, q]) => q > 0)
@@ -34,18 +21,18 @@ function defectText(line: SheetLine): string {
     .join(', ');
 }
 
-function stillOpen(line: SheetLine): string {
-  if (line.done) return 'Done';
+/** What is still open on a job, in plain words. */
+function stillOpen(box: SheetBox): string {
   return [
-    line.withContractorPcs > 0 && `${formatPieces(line.withContractorPcs)} at job worker`,
-    line.toCheckPcs > 0 && `${formatPieces(line.toCheckPcs)} to check`,
-    line.toPackPcs > 0 && `${formatPieces(line.toPackPcs)} to pack`,
+    box.withContractorPcs > 0 && `${formatPieces(box.withContractorPcs)} at job worker`,
+    box.toCheckPcs > 0 && `${formatPieces(box.toCheckPcs)} to check`,
+    box.toPackPcs > 0 && `${formatPieces(box.toPackPcs)} to pack`,
   ]
     .filter(Boolean)
     .join(', ');
 }
 
-/** Can this cell's window be opened? */
+/** Can this number's window be opened? */
 function canOpen(box: SheetBox, line: SheetLine, open: Open): boolean {
   if (open === 'given') return line.jobCardLineId != null;
   if (open === 'receive') {
@@ -54,130 +41,165 @@ function canOpen(box: SheetBox, line: SheetLine, open: Open): boolean {
   return line.toPackPcs > 0;
 }
 
-export function SheetGrid({
+/** One size's number inside a part; tappable when it can be entered. */
+function SizeValue({
+  label,
+  line,
+  value,
+  onTap,
+  title,
+}: {
+  label: string;
+  line: SheetLine;
+  value: number | null;
+  onTap: (() => void) | null;
+  title?: string;
+}) {
+  const name = `${label} ${line.sizeCode}: ${value ? formatPieces(value) : 'none'}`;
+  const body = (
+    <>
+      <span className="text-sm">{line.sizeCode}</span>
+      <span className="tabular-nums">{value ? formatPieces(value) : '—'}</span>
+    </>
+  );
+  const cls = 'flex min-h-[40px] w-full items-center justify-between gap-2 px-2 text-base';
+  return onTap ? (
+    <button
+      type="button"
+      aria-label={name}
+      title={title}
+      onClick={onTap}
+      className={clsx(
+        cls,
+        'hover:bg-[#e2efda] focus:outline focus:outline-2 focus:-outline-offset-2 focus:outline-[#217346]',
+      )}
+    >
+      {body}
+    </button>
+  ) : (
+    <span aria-label={name} title={title} className={cls}>
+      {body}
+    </span>
+  );
+}
+
+/** One of the block's three parts: a heading and one number per size. */
+function Part({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col">
+      <p className="px-2 pt-1 text-xs font-semibold uppercase tracking-wide opacity-80">{title}</p>
+      <div className="flex flex-col">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * The block (owner: "only 3 parts — allotment on top, and below split into 2: received
+ * and defects"). Names, rates and dates are asked in the entry windows, not shown here.
+ */
+export function JobBlock({
+  box,
+  canWrite,
+  onOpen,
+  more,
+}: {
+  box: SheetBox;
+  canWrite: boolean;
+  onOpen: (line: SheetLine, open: Open) => void;
+  /** the block's "⋯" (unstitched, pack waiting, full details, close) */
+  more?: React.ReactNode;
+}) {
+  const tap = (line: SheetLine, open: Open) =>
+    canWrite && canOpen(box, line, open) ? () => onOpen(line, open) : null;
+  const rule = box.done ? 'border-[#006100]' : 'border-[#bfbfbf]';
+  return (
+    <section
+      role="group"
+      aria-label={`${box.modelCode} ${box.colorName} ${box.docNo}${box.done ? ' — complete' : ''}`}
+      title={box.done ? 'Complete' : `Open: ${stillOpen(box)}`}
+      className={clsx(
+        'flex flex-col border-2',
+        rule,
+        box.done ? 'bg-[#c6efce] text-[#006100]' : 'bg-white text-gray-900',
+      )}
+    >
+      <div className={clsx('flex items-center justify-between border-b px-2 py-0.5', rule)}>
+        <span className="text-xs">{box.docNo}</span>
+        {more}
+      </div>
+      {/* 1 — allotment, across the top */}
+      <div className={clsx('border-b', rule)}>
+        <Part title={box.jobCardId != null ? 'Allotted' : 'Opening stock'}>
+          {box.lines.map((line) => (
+            <SizeValue
+              key={line.source}
+              label="Allotted"
+              line={line}
+              value={line.givenPcs ?? line.backPcs}
+              onTap={tap(line, 'given')}
+            />
+          ))}
+        </Part>
+      </div>
+      {/* 2 and 3 — received | defects, side by side */}
+      <div className="grid flex-1 grid-cols-2">
+        <div className={clsx('border-r', rule)}>
+          <Part title="Received">
+            {box.lines.map((line) => (
+              <SizeValue
+                key={line.source}
+                label="Received"
+                line={line}
+                value={line.backPcs}
+                onTap={tap(line, 'receive')}
+              />
+            ))}
+          </Part>
+        </div>
+        <Part title="Defects">
+          {box.lines.map((line) => (
+            <SizeValue
+              key={line.source}
+              label="Defects"
+              line={line}
+              value={line.defectPcs}
+              title={defectText(line) || undefined}
+              onTap={tap(line, 'receive')}
+            />
+          ))}
+        </Part>
+      </div>
+    </section>
+  );
+}
+
+/** A job worker's work on one cloth: equal blocks side by side, like a calendar. */
+export function JobBlocks({
   boxes,
   canWrite,
-  compact,
   onOpen,
-  moreFor,
+  first,
+  more,
 }: {
   boxes: SheetBox[];
   canWrite: boolean;
-  compact: boolean;
   onOpen: (box: SheetBox, line: SheetLine, open: Open) => void;
-  moreFor: (box: SheetBox) => ReactNode;
+  more?: (box: SheetBox) => React.ReactNode;
+  /** an extra block at the start — "+ Give more of this cloth" */
+  first?: React.ReactNode;
 }) {
-  const rows = boxes.flatMap((box) => box.lines.map((line, i) => ({ box, line, first: i === 0 })));
   return (
-    // relative: anything absolutely positioned inside (screen-reader labels) stays in the
-    // scroller — otherwise it escapes the clip and the phone zooms the page out
-    <div className="relative overflow-x-auto border-l border-t border-[#d4d4d4] bg-white">
-      <table
-        aria-label="Work register"
-        className="w-full border-separate border-spacing-0 text-base"
-      >
-        <thead>
-          <tr>
-            {!compact && <th className={clsx(HEAD, 'w-10 text-center')}>#</th>}
-            <th className={clsx(HEAD, 'w-12')}>Photo</th>
-            {compact ? (
-              <th className={clsx(HEAD, 'sticky left-0 z-20 text-left')}>Item</th>
-            ) : (
-              <>
-                <th className={clsx(HEAD, 'text-left')}>Code</th>
-                <th className={clsx(HEAD, 'text-left')}>Colour</th>
-                <th className={clsx(HEAD, 'text-left')}>Size</th>
-              </>
-            )}
-            {COLS.map((c) => (
-              <th key={c.label} className={clsx(HEAD, 'text-right')}>
-                {c.label}
-              </th>
-            ))}
-            <th className={clsx(HEAD, 'text-left')}>Still open</th>
-            <th className={clsx(HEAD, 'w-12')}>
-              <span className="sr-only">More</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(({ box, line, first }, r) => (
-            <tr
-              key={line.source}
-              aria-label={`${box.modelCode} · ${box.colorName} ${line.sizeCode}${line.done ? ' — done' : ''}`}
-              className={clsx(
-                line.done && DONE,
-                first && r > 0 && '[&>*]:border-t-2 [&>*]:border-t-gray-400',
-              )}
-            >
-              {!compact && (
-                <td className={clsx(GRID, 'bg-[#f2f2f2] text-center text-sm text-gray-500')}>
-                  {r + 1}
-                </td>
-              )}
-              <td className={clsx(GRID, 'px-1 text-center')}>
-                {first && (
-                  <PhotoThumb
-                    src={box.imagePath}
-                    title={`${box.modelCode} ${box.colorName}`}
-                    size={32}
-                  />
-                )}
-              </td>
-              {compact ? (
-                <th
-                  scope="row"
-                  className={clsx(
-                    GRID,
-                    'sticky left-0 z-10 whitespace-nowrap px-2 text-left font-normal',
-                    line.done ? 'bg-[#c6efce]' : 'bg-white',
-                  )}
-                >
-                  {box.modelCode} {box.colorName} {line.sizeCode}
-                </th>
-              ) : (
-                <>
-                  <td className={clsx(GRID, 'whitespace-nowrap px-2')}>{box.modelCode}</td>
-                  <td className={clsx(GRID, 'whitespace-nowrap px-2')}>{box.colorName}</td>
-                  <th scope="row" className={clsx(GRID, 'px-2 text-left font-normal')}>
-                    {line.sizeCode}
-                  </th>
-                </>
-              )}
-              {COLS.map((c) => {
-                const v = c.value(line);
-                const text = v ? formatPieces(v) : '';
-                const name = `${c.label} ${line.sizeCode} ${box.modelCode} ${box.colorName}: ${text || 'none'}`;
-                const clickable = canWrite && canOpen(box, line, c.open);
-                return (
-                  <td
-                    key={c.label}
-                    className={clsx(GRID, 'h-[40px] min-w-[80px] p-0 text-right tabular-nums')}
-                    title={c.label === 'Defect' ? defectText(line) || undefined : undefined}
-                  >
-                    {clickable ? (
-                      <button
-                        type="button"
-                        aria-label={name}
-                        onClick={() => onOpen(box, line, c.open)}
-                        className="h-full min-h-[40px] w-full whitespace-nowrap px-2 text-right hover:bg-[#e2efda] focus:outline focus:outline-2 focus:-outline-offset-2 focus:outline-[#217346]"
-                      >
-                        {text}
-                      </button>
-                    ) : (
-                      <span aria-label={name} className="block whitespace-nowrap px-2">
-                        {text}
-                      </span>
-                    )}
-                  </td>
-                );
-              })}
-              <td className={clsx(GRID, 'whitespace-nowrap px-2 text-sm')}>{stillOpen(line)}</td>
-              <td className={clsx(GRID, 'px-1 text-center')}>{first && moreFor(box)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      {first}
+      {boxes.map((box) => (
+        <JobBlock
+          key={box.key}
+          box={box}
+          canWrite={canWrite}
+          onOpen={(line, open) => onOpen(box, line, open)}
+          more={more?.(box)}
+        />
+      ))}
     </div>
   );
 }

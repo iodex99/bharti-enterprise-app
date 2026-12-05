@@ -115,41 +115,54 @@ given to a contractor, the entry can be **edited** (the batch number stays the s
 **deleted** (the cloth goes back onto the roll). After that, only the Admin can void it.
 The cut pieces appear in **Inventory → Cut Cloth** under their size-code.
 
-### 3. The Work Register — job worker by job worker
-**Work Register** (menu, Home, or **Register** at the bottom of a phone) works one job
-worker at a time, like a page of the paper register:
+### 3. The Work Register — job worker → cloth → one block per job
+**Work Register** (menu, Home, or **Register** at the bottom of a phone) goes in three
+steps:
 
-1. **Pick the job worker** in the dropdown at the top (it shows how many of their jobs are
-   pending). **Show** picks Pending, Done or All.
-2. Their sheet is a plain table, a row per size: **Photo · Code · Colour · Size · Qty ·
-   Recd · Defect · Packed · Still open**. A row turns **green** when everything given has
-   come back and been packed.
+1. **All the job workers' names**, with how many jobs each has open and how much is still
+   with them. Tap a name.
+2. **Their cloths** — one photo per cloth given to that job worker (finished ones are green),
+   and **+ Give a new cloth**. Tap a cloth.
+3. **Their work on that cloth, as blocks side by side like a calendar — one block per job.**
+   Each block has three parts:
 
-**Giving out:** **Give out to <name>** → first **tap the photo of the cloth** (the photos
-taken when the cloth was bought; only cloth that is cut and waiting is shown) → the
-**allotment date** (today is filled in) → rows of **Size** (dropdown) and **Qty** (+
-**Another size** for more) → the rate (their usual rate is filled in) → **Give**. The
-allotment date is not shown in the sheet; tap the **Qty** number to see it (and to
-change the qty — only until anything comes back — or the rate).
+   ```
+   ┌───────────────────────┐
+   │ ALLOTTED              │
+   │ HR 10dz   PIPE 5dz    │
+   ├───────────┬───────────┤
+   │ RECEIVED  │ DEFECTS   │
+   │ HR 8dz    │ HR 6pc    │
+   └───────────┴───────────┘
+   ```
 
-**Receiving (Recd and Defect together):** tap the **Recd** (or **Defect**) number → the
-**receive date** (today), **Received now** (**All** fills in everything still at the job
-worker), **Defective (of these)** and *what was wrong* (stitching, elastic, colour,
-damaged, missing, other), **Checked by** (filled in) → **Save**. The rest counts as
-**OK (passed)** by itself — the window shows how many. Defective pieces go back to the
-same job worker to fix and are not paid until they come back fixed (the row shows them
-under *Still open* again); **missing** pieces are cut from the job worker's pay. If more
-comes back than the job worker had, the app asks why before saving.
+   A block turns **green** once everything allotted has come back and every defect has
+   come back fixed. Until then it stays white. **+ Give more of this cloth** is the first
+   block (when there is cut cloth left).
 
-**Packing:** tap the **Packed** number → packing date, **Packed now** (**All** fills it
-in), **Packed by** → **Save**.
+**Every entry asks for its date** (today is filled in — change it for an earlier day). The
+dates, names and rates are not shown in the blocks.
 
-**⋯** at the start of a job's rows: **Cloth came back without stitching**, **Full
-details / correct a mistake** (the job's record, where corrections live), and — Admin —
-**Job worker lost the rest — close this job**.
+**Giving a cloth:** tap its photo (taken when it was bought; only cloth that is cut and
+waiting is shown) → **allotment date** → rows of **Size** (dropdown) + **Qty** (+ **Another
+size**) → the job worker's **rate per dozen** (their usual rate is filled in) → **Give**.
 
-Numbers only go up here; saving the same thing twice by accident is refused. The older
-detailed screens are still there under **Look up → Job Records** and **Checking Records**.
+**Received / Defects** (tap either number): receive date, **Received now** (**All** fills in
+everything still with the job worker), **Defective (of these)** and what was wrong,
+**Checked by + their rate per dozen** and **Packed by + their rate per dozen** → **Save**.
+The good pieces are checked and packed in the same save (the packer is filled in as the
+checker — usually the same person — and can be changed). Defective pieces go back to the
+same job worker to fix (not paid until fixed); missing ones are cut from their pay. More
+back than given asks why first.
+
+**Allotted** (tap the number): the allotment date, the qty (changeable until anything comes
+back) and the job worker's rate per dozen.
+
+**⋯** on a block: **Cloth came back without stitching**, **Pack the checked pieces still
+waiting** (only for older entries checked but not packed), **Full details / correct a
+mistake**, and — Admin — **Job worker lost the rest — close this job**. Numbers only go
+up here; saving the same thing twice by accident is refused. The older detailed screens are
+under **Look up → Job Records** and **Checking Records**.
 
 ### 3a. Job Records (the detail behind the register)
 **Production → Job Work → + Issue goods.** Pick the contractor; add lines by **code,

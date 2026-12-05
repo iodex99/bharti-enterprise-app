@@ -17,7 +17,7 @@ const CTRL = 'min-h-[44px] w-full border border-[#bfbfbf] bg-white px-2 text-bas
 type Row = { sizeId: number | null; qty: number | null };
 
 /** The cloth's purchase photo, or "No photo" when there is none (or the file is missing). */
-function ClothPhoto({ src, className }: { src: string | null; className: string }) {
+export function ClothPhoto({ src, className }: { src: string | null; className: string }) {
   const [broken, setBroken] = useState(false);
   if (!src || broken) {
     return (
@@ -42,18 +42,23 @@ export function GiveModal({
   ready,
   contractorId,
   contractorName,
+  preset,
   onClose,
 }: {
   ready: ReadyGroup[];
   contractorId: number;
   contractorName: string;
+  /** "Give more of this cloth": the cloth is already chosen — straight to sizes */
+  preset?: ReadyGroup | null;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
   const { data: contractors } = useMasterOptions('contractors');
-  const [group, setGroup] = useState<ReadyGroup | null>(null);
+  const [group, setGroup] = useState<ReadyGroup | null>(preset ?? null);
   const [date, setDate] = useState(todayIST());
-  const [rows, setRows] = useState<Row[]>([{ sizeId: null, qty: null }]);
+  const [rows, setRows] = useState<Row[]>([
+    { sizeId: preset && preset.sizes.length === 1 ? preset.sizes[0]!.sizeId : null, qty: null },
+  ]);
   const [rate, setRate] = useState<number | null>(null);
   const [error, setError] = useState('');
 

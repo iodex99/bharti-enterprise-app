@@ -23,6 +23,13 @@ export type SheetLine = {
   toCheckPcs: number;
   toPackPcs: number;
   done: boolean;
+  /** who checked / packed this size last, and at what rate per dozen (pre-filled) */
+  checkerId: number | null;
+  checkerName: string | null;
+  checkRatePaisePerDozen: number | null;
+  packerId: number | null;
+  packerName: string | null;
+  packRatePaisePerDozen: number | null;
 };
 
 export type SheetBox = {

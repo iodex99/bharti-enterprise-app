@@ -161,6 +161,10 @@ restart check and watching one real push land (go-live checklist items 3 and 14)
   under Pending Dues; phone bottom bar, 44px targets, status chips, folded filters,
   in-app photo viewer.
 
+**v1.0.40 (2026-12-05, ADR-056 final shape):** register = job workers → cloth photos →
+calendar-like blocks, one per job (Allotted on top; Received | Defects below), green when
+complete; receive also packs (checker + packer with their rates per entry).
+
 **v1.0.39 (2026-12-05, ADR-056 revised):** the register goes job worker by job worker;
 give out from the cloth photo; Recd + Defect saved together with the receive date (OK
 automatic); Packed with its own date.

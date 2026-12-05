@@ -5,6 +5,17 @@ commit messages; this file is the human-curated history.
 
 ## Unreleased
 
+- 2026-12-05 — **Work Register blocks.** After picking the job worker and the cloth, the
+  work is shown as calendar-like blocks, one per job: Allotted on top, Received and
+  Defects side by side below; the block turns green when everything is back and defects
+  are fixed. The receive window also asks who packed (and their rate) — good pieces are
+  checked and packed in the same save. Names, rates and dates stay out of the blocks.
+- 2026-12-05 — **Work Register: job workers → cloth → one grid per job.** The register
+  opens on all the job workers' names; tap one to see their cloths as photos (+ Give a
+  new cloth); tap a cloth for that job's grid: Rate/dz · Allotted · Received · Defects ·
+  Packed · Checked by · Packed by. The grid turns green when complete, stays open until
+  then (defects included). Every entry asks for its date (today filled in), hidden in
+  the grid. Checker and packer each with their own rate per dozen on every entry.
 - 2026-12-05 — **Work Register by job worker (owner's note).** Pick the job worker at
   the top and see only their sheet: Qty · Recd · Defect · Packed per size, plain Excel,
   green when done. Give out starts from the cloth's purchase photo, then size dropdown +

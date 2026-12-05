@@ -73,8 +73,12 @@ Receipts without a photo are accepted (ADR-052; jobs/full-chain specs no longer 
 defects in one save with the rest OK, receipt dated as entered, checker rate snapshot,
 a repeated save refused, defect reason required, missing off the pay, defects capped at
 what is unchecked, excess asks why, packing turns the row green, reconciliation green.
-The e2e journey now picks the job worker, gives out from the cloth photo, receives with
-defects, receives the rest with All, packs with All and checks the row under Done.
+Checker rate typed on an entry lands on the hand-over; a different packer at their own
+rate; the line carries checker/packer names and last rates. The e2e journey taps the job
+worker, gives a new cloth from its photo, opens that job's grid, receives with defects,
+receives the rest with All (checked AND packed in the same save), and sees the block and
+its cloth tile complete. Server: receive with `packStaffId` packs the good pieces by that
+packer at their rate; the block stays open until the defects come back fixed.
 
 **Work Register (`server/tests/integration/sheet.test.ts`, `e2e/register.spec.ts`):**
 ready-to-give, one box per job, Given editable only before receipts, repeated totals are

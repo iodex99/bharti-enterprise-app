@@ -516,6 +516,8 @@ export const sheetPackSchema = z.object({
   staffId: id,
   /** new total of packed pieces */
   targetPcs,
+  /** the packer's pay per dozen for this packing; omitted → their usual rate */
+  packRatePaisePerDozen: z.number().int().min(0).max(100_000_00).nullish(),
 });
 export type SheetPackInput = z.infer<typeof sheetPackSchema>;
 
@@ -548,6 +550,14 @@ export const sheetReceiveSchema = z
     reason: z.enum(CHECK_REJECTION_REASONS).nullish(),
     /** who checked — pre-filled with whoever checked this job last */
     staffId: id,
+    /** the checker's pay per dozen for this checking; omitted → their usual rate */
+    checkRatePaisePerDozen: z.number().int().min(0).max(100_000_00).nullish(),
+    /**
+     * Pack the good pieces in the same save, by this person (usually the checker) at this
+     * rate — the register's blocks show Allotted · Received · Defects only (2026-12-05).
+     */
+    packStaffId: id.nullish(),
+    packRatePaisePerDozen: z.number().int().min(0).max(100_000_00).nullish(),
     /** only when more comes back than the job worker had */
     excessReason: z.enum(JOB_DISCREPANCY_REASONS).nullish(),
   })

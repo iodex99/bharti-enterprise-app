@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
+import { formatPieces } from '@shared';
+import clsx from 'clsx';
 import { api } from '../../api/client';
 import { useMasterOptions } from '../../api/masters';
 import { useAuth } from '../../lib/auth';
-import { Spinner, useIsCompact } from '../../components/ui';
-import { CloseJobModal, GiveModal } from './GiveModal';
+import { Spinner } from '../../components/ui';
+import { ClothPhoto, CloseJobModal, GiveModal } from './GiveModal';
 import {
   GivenWindow,
   PackWindow,
@@ -14,19 +16,11 @@ import {
   UnstitchedWindow,
 } from './dialogs';
 import { BoxMore } from './parts';
-import { type Open, SheetGrid } from './SheetGrid';
-import type { SheetBox, SheetData, SheetLine } from './types';
-
-type Show = 'pending' | 'done' | 'all';
-const SHOW: Array<{ key: Show; label: string; test: (b: SheetBox) => boolean }> = [
-  { key: 'pending', label: 'Pending', test: (b) => !b.done },
-  { key: 'done', label: 'Done', test: (b) => b.done },
-  { key: 'all', label: 'All', test: () => true },
-];
+import { JobBlocks, type Open } from './SheetGrid';
+import type { ReadyGroup, SheetBox, SheetData, SheetLine } from './types';
 
 /** The job worker value for go-live opening stock (no contractor). */
 const OPENING = 'opening';
-const WORKER_KEY = 'bharti.register.worker';
 const STAFF_KEY = 'bharti.register.staff';
 
 function remembered(key: string): string | null {
@@ -44,29 +38,33 @@ function remember(key: string, value: string): void {
   }
 }
 
-const CTRL = 'min-h-[44px] border border-[#bfbfbf] bg-white px-2 text-base';
+const TH =
+  'border-b border-r border-[#d4d4d4] bg-[#f2f2f2] px-2 py-1 text-left font-semibold text-gray-700';
+const TD = 'border-b border-r border-[#d4d4d4] px-2 py-1';
+const BACK =
+  'mb-3 inline-flex min-h-[40px] items-center border border-[#bfbfbf] bg-[#f2f2f2] px-3 text-base text-gray-900 hover:bg-gray-200';
+
+/** A cloth = a code + colour; its key in the link. */
+const clothKey = (b: { modelId: number; colorId: number }) => `${b.modelId}-${b.colorId}`;
 
 /**
- * Work Register, job worker by job worker (owner's note, 2026-12-05): pick the job worker,
- * see their sheet — a plain Excel table, a row per size: Qty · Recd · Defect · Packed.
- * "Give out" starts from the cloth photos taken at purchase. Recd and Defect are entered
- * together with the receive date; the rest counts as OK by itself; a row turns green
- * once everything is packed.
+ * Work Register (owner, 2026-12-05): 1) all the job workers' names → 2) pick the cloth
+ * (the photos of the cloths given to that worker, or give a new cloth) → 3) that worker's
+ * work on that cloth as calendar-like BLOCKS, one block per job: Allotted on top, Received
+ * and Defects side by side below; a block turns green once the job is complete.
  */
 export default function RegisterPage() {
   const { user } = useAuth();
   const canWrite = user?.role === 'admin' || user?.role === 'operator';
   const isAdmin = user?.role === 'admin';
-  const compact = useIsCompact();
   const [params, setParams] = useSearchParams();
-  const showParam = params.get('show') ?? '';
-  const show = (SHOW.some((s) => s.key === showParam) ? showParam : 'pending') as Show;
-  const [boxStaff, setBoxStaff] = useState<Record<string, number>>({});
+  const worker = params.get('worker') ?? '';
+  const cloth = params.get('cloth') ?? '';
   const [defaultStaff, setDefaultStaff] = useState<number | null>(
     () => Number(remembered(STAFF_KEY)) || null,
   );
   const [open, setOpen] = useState<{ box: SheetBox; line: SheetLine; what: Open } | null>(null);
-  const [giving, setGiving] = useState(false);
+  const [giving, setGiving] = useState<{ preset: ReadyGroup | null } | null>(null);
   const [unstitched, setUnstitched] = useState<SheetBox | null>(null);
   const [closing, setClosing] = useState<SheetBox | null>(null);
 
@@ -78,12 +76,17 @@ export default function RegisterPage() {
   const { data: contractorRows } = useMasterOptions('contractors');
   const { data: staffRows } = useMasterOptions('staff');
   const staff: StaffOption[] = useMemo(
-    () => (staffRows ?? []).map((s) => ({ id: s.id, name: s.name as string })),
+    () =>
+      (staffRows ?? []).map((s) => ({
+        id: s.id,
+        name: s.name as string,
+        rate: (s.defaultRatePaisePerDozen as number | undefined) ?? null,
+      })),
     [staffRows],
   );
 
-  // every job worker: the active ones, plus anyone who still has goods on the register
   const boxes = useMemo(() => data?.boxes ?? [], [data]);
+  // every job worker: the active ones, plus anyone who still has goods on the register
   const workers = useMemo(() => {
     const map = new Map<string, string>();
     for (const c of contractorRows ?? []) map.set(String(c.id), c.name as string);
@@ -96,130 +99,35 @@ export default function RegisterPage() {
       list.push({ id: OPENING, name: 'Opening stock' });
     return list;
   }, [contractorRows, boxes]);
-  const boxesOf = (worker: string) =>
-    boxes.filter((b) =>
-      worker === OPENING ? b.contractorId == null : String(b.contractorId) === worker,
-    );
-  const pendingOf = (worker: string) => boxesOf(worker).filter((b) => !b.done).length;
-
-  // the chosen job worker: from the link, else the last one used, else whoever has work
-  const asked = params.get('worker') ?? remembered(WORKER_KEY);
-  const worker =
-    (asked && workers.some((w) => w.id === asked) ? asked : null) ??
-    workers.find((w) => pendingOf(w.id) > 0)?.id ??
-    workers[0]?.id ??
-    '';
+  const boxesOf = (w: string) =>
+    boxes.filter((b) => (w === OPENING ? b.contractorId == null : String(b.contractorId) === w));
   const workerName = workers.find((w) => w.id === worker)?.name ?? '';
-  const setWorker = (id: string) => {
-    remember(WORKER_KEY, id);
-    const next = new URLSearchParams(params);
-    next.set('worker', id);
-    setParams(next, { replace: true });
-  };
-  const setShow = (s: string) => {
-    const next = new URLSearchParams(params);
-    if (s === 'pending') next.delete('show');
-    else next.set('show', s);
-    setParams(next, { replace: true });
-  };
 
-  const active = SHOW.find((s) => s.key === show)!;
-  const shown = boxesOf(worker).filter(active.test);
-
-  const staffFor = (box: SheetBox): number | null => {
-    const pick = boxStaff[box.key] ?? box.lastStaffId ?? defaultStaff ?? staff[0]?.id ?? null;
+  const go = (next: { worker?: string; cloth?: string }) => {
+    const p = new URLSearchParams();
+    if (next.worker) p.set('worker', next.worker);
+    if (next.cloth) p.set('cloth', next.cloth);
+    setParams(p);
+  };
+  const staffFor = (b: SheetBox): number | null => {
+    const pick = b.lastStaffId ?? defaultStaff ?? staff[0]?.id ?? null;
     return staff.some((s) => s.id === pick) ? pick : (staff[0]?.id ?? null);
   };
-  const rememberStaff = (box: SheetBox, id: number) => {
-    setBoxStaff((m) => ({ ...m, [box.key]: id }));
+  const rememberStaff = (id: number) => {
     setDefaultStaff(id);
     remember(STAFF_KEY, String(id));
   };
+  const readyFor = (key: string) => data?.ready.find((g) => clothKey(g) === key) ?? null;
 
-  return (
-    <div className="p-3 sm:p-6">
-      <h1 className="mb-3 text-xl font-bold text-gray-900">Work Register</h1>
-
-      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-base">
-        <label className="flex items-center gap-2">
-          <span className="font-semibold">Job worker</span>
-          <select
-            aria-label="Job worker"
-            value={worker}
-            onChange={(e) => setWorker(e.target.value)}
-            className={`${CTRL} min-w-[14rem]`}
-          >
-            {workers.map((w) => {
-              const n = pendingOf(w.id);
-              return (
-                <option key={w.id} value={w.id}>
-                  {w.name}
-                  {n > 0 ? ` (${n} pending)` : ''}
-                </option>
-              );
-            })}
-          </select>
-        </label>
-        <label className="flex items-center gap-2">
-          Show
-          <select value={show} onChange={(e) => setShow(e.target.value)} className={CTRL}>
-            {SHOW.map((s) => (
-              <option key={s.key} value={s.key}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        {canWrite && worker && worker !== OPENING && (
-          <button
-            type="button"
-            onClick={() => setGiving(true)}
-            className="min-h-[44px] border border-[#217346] bg-[#e2efda] px-3 text-base font-semibold text-gray-900 hover:bg-[#c6e0b4]"
-          >
-            Give out to {workerName}
-          </button>
-        )}
-      </div>
-
-      {canWrite && (
-        <p className="mb-2 text-sm text-gray-600">
-          Click a number to change it. A row turns green when everything is packed.
-        </p>
-      )}
-
-      {isLoading && <Spinner />}
-      {data && shown.length === 0 && (
-        <p className="border border-[#d4d4d4] bg-white px-3 py-4 text-base text-gray-700">
-          {show === 'pending'
-            ? `Nothing pending with ${workerName || 'this job worker'}.`
-            : 'Nothing here.'}
-        </p>
-      )}
-      {data && shown.length > 0 && (
-        <SheetGrid
-          boxes={shown}
-          canWrite={canWrite}
-          compact={compact}
-          onOpen={(box, line, what) => setOpen({ box, line, what })}
-          moreFor={(box) => (
-            <BoxMore
-              box={box}
-              isAdmin={isAdmin}
-              canWrite={canWrite}
-              onUnstitched={() => setUnstitched(box)}
-              onCloseJob={() => setClosing(box)}
-            />
-          )}
-        />
-      )}
-
+  const windows = (
+    <>
       {open?.what === 'receive' && (
         <ReceiveWindow
           box={open.box}
           line={open.line}
           staff={staff}
           defaultStaffId={staffFor(open.box)}
-          onStaffUsed={(id) => rememberStaff(open.box, id)}
+          onStaffUsed={rememberStaff}
           onClose={() => setOpen(null)}
         />
       )}
@@ -229,23 +137,202 @@ export default function RegisterPage() {
           line={open.line}
           staff={staff}
           defaultStaffId={staffFor(open.box)}
-          onStaffUsed={(id) => rememberStaff(open.box, id)}
+          onStaffUsed={rememberStaff}
           onClose={() => setOpen(null)}
         />
       )}
       {open?.what === 'given' && (
         <GivenWindow box={open.box} line={open.line} onClose={() => setOpen(null)} />
       )}
-      {giving && data && worker !== OPENING && (
+      {giving && data && worker && worker !== OPENING && (
         <GiveModal
           ready={data.ready}
+          preset={giving.preset}
           contractorId={Number(worker)}
           contractorName={workerName}
-          onClose={() => setGiving(false)}
+          onClose={() => setGiving(null)}
         />
       )}
       {unstitched && <UnstitchedWindow box={unstitched} onClose={() => setUnstitched(null)} />}
       {closing && <CloseJobModal box={closing} onClose={() => setClosing(null)} />}
+    </>
+  );
+
+  if (isLoading || !data) {
+    return (
+      <div className="p-3 sm:p-6">
+        <h1 className="mb-3 text-xl font-bold text-gray-900">Work Register</h1>
+        <Spinner />
+      </div>
+    );
+  }
+
+  // ---- 1) all the job workers --------------------------------------------------------
+  if (!worker || !workers.some((w) => w.id === worker)) {
+    return (
+      <div className="p-3 sm:p-6">
+        <h1 className="mb-1 text-xl font-bold text-gray-900">Work Register</h1>
+        <p className="mb-3 text-base text-gray-700">Tap a job worker.</p>
+        <div className="relative overflow-x-auto border-l border-t border-[#d4d4d4] bg-white">
+          <table
+            aria-label="Job workers"
+            className="w-full border-separate border-spacing-0 text-base"
+          >
+            <thead>
+              <tr>
+                <th className={TH}>Job worker</th>
+                <th className={clsx(TH, 'text-right')}>Open jobs</th>
+                <th className={clsx(TH, 'text-right')}>At job worker</th>
+              </tr>
+            </thead>
+            <tbody>
+              {workers.map((w) => {
+                const list = boxesOf(w.id);
+                const openJobs = list.filter((b) => !b.done).length;
+                const atWorker = list.reduce((s, b) => s + b.withContractorPcs, 0);
+                return (
+                  <tr key={w.id}>
+                    <td className={clsx(TD, 'p-0')}>
+                      <button
+                        type="button"
+                        onClick={() => go({ worker: w.id })}
+                        className="min-h-[48px] w-full px-2 text-left text-base font-semibold text-gray-900 hover:bg-[#e2efda]"
+                      >
+                        {w.name}
+                      </button>
+                    </td>
+                    <td className={clsx(TD, 'text-right')}>{openJobs || ''}</td>
+                    <td className={clsx(TD, 'text-right')}>
+                      {atWorker ? formatPieces(atWorker) : ''}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
+
+  // the worker's cloths: one per code + colour, open ones first
+  const mine = boxesOf(worker);
+  const cloths = [...new Map(mine.map((b) => [clothKey(b), b])).values()]
+    .map((b) => {
+      const jobs = mine.filter((x) => clothKey(x) === clothKey(b));
+      return { key: clothKey(b), box: b, jobs, done: jobs.every((j) => j.done) };
+    })
+    .sort((a, b) => Number(a.done) - Number(b.done));
+  const chosen = cloths.find((c) => c.key === cloth) ?? null;
+
+  // ---- 2) pick the cloth -------------------------------------------------------------
+  if (!chosen) {
+    return (
+      <div className="p-3 sm:p-6">
+        <button type="button" className={BACK} onClick={() => go({})}>
+          ← All job workers
+        </button>
+        <h1 className="mb-1 text-xl font-bold text-gray-900">{workerName}</h1>
+        <p className="mb-3 text-base text-gray-700">Tap the cloth.</p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5">
+          {canWrite && worker !== OPENING && (
+            <button
+              type="button"
+              onClick={() => setGiving({ preset: null })}
+              className="flex aspect-square flex-col items-center justify-center border-2 border-dashed border-[#217346] bg-white text-base font-semibold text-gray-900 hover:bg-[#e2efda]"
+            >
+              <span className="text-3xl leading-none">+</span>
+              Give a new cloth
+            </button>
+          )}
+          {cloths.map((c) => (
+            <button
+              key={c.key}
+              type="button"
+              onClick={() => go({ worker, cloth: c.key })}
+              aria-label={`${c.box.modelCode} · ${c.box.colorName} — ${c.done ? 'complete' : 'open'}`}
+              className={clsx(
+                'flex flex-col border-2 text-left',
+                c.done
+                  ? 'border-[#006100] bg-[#c6efce]'
+                  : 'border-[#bfbfbf] bg-white hover:border-[#217346]',
+              )}
+            >
+              <ClothPhoto src={c.box.imagePath} className="aspect-square w-full" />
+              <span className="px-2 pt-1 text-base font-semibold text-gray-900">
+                {c.box.modelCode} · {c.box.colorName}
+              </span>
+              <span
+                className={clsx('px-2 pb-1 text-sm', c.done ? 'text-[#006100]' : 'text-gray-700')}
+              >
+                {c.done
+                  ? 'Complete'
+                  : `${c.jobs.filter((j) => !j.done).length} open of ${c.jobs.length}`}
+              </span>
+            </button>
+          ))}
+        </div>
+        {cloths.length === 0 && (!canWrite || worker === OPENING) && (
+          <p className="text-base text-gray-700">Nothing given to {workerName} yet.</p>
+        )}
+        {windows}
+      </div>
+    );
+  }
+
+  // ---- 3) the worker's work on that cloth: one block per job ---------------------------
+  const ready = readyFor(chosen.key);
+  return (
+    <div className="p-3 sm:p-6">
+      <button type="button" className={BACK} onClick={() => go({ worker })}>
+        ← {workerName} — all cloths
+      </button>
+      <div className="mb-3 flex items-center gap-3">
+        <ClothPhoto src={chosen.box.imagePath} className="h-16 w-16 border border-[#d4d4d4]" />
+        <div className="min-w-0">
+          <h1 className="text-xl font-bold text-gray-900">
+            {chosen.box.modelCode} · {chosen.box.colorName}
+          </h1>
+          <p className="text-base text-gray-700">{workerName}</p>
+        </div>
+      </div>
+      {canWrite && (
+        <p className="mb-2 text-sm text-gray-600">
+          Tap a number to enter it. A block turns green when everything is back and the defects have
+          come back fixed.
+        </p>
+      )}
+      <JobBlocks
+        boxes={chosen.jobs}
+        canWrite={canWrite}
+        onOpen={(box, line, what) => setOpen({ box, line, what })}
+        more={(box) => (
+          <BoxMore
+            box={box}
+            isAdmin={isAdmin}
+            canWrite={canWrite}
+            onUnstitched={() => setUnstitched(box)}
+            onPack={() => {
+              const line = box.lines.find((l) => l.toPackPcs > 0) ?? box.lines[0]!;
+              setOpen({ box, line, what: 'packed' });
+            }}
+            onCloseJob={() => setClosing(box)}
+          />
+        )}
+        first={
+          canWrite && worker !== OPENING && ready ? (
+            <button
+              type="button"
+              onClick={() => setGiving({ preset: ready })}
+              className="flex min-h-[10rem] flex-col items-center justify-center border-2 border-dashed border-[#217346] bg-white text-base font-semibold text-gray-900 hover:bg-[#e2efda]"
+            >
+              <span className="text-3xl leading-none">+</span>
+              Give more of this cloth
+            </button>
+          ) : undefined
+        }
+      />
+      {windows}
     </div>
   );
 }

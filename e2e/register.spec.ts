@@ -13,7 +13,7 @@ async function signIn(page: Page, username: string, password: string) {
  * give out starting from the cloth photo, then Recd + Defect together (the rest is OK by
  * itself), then Packed — until the row turns green. Same screens on laptop and phone.
  */
-test('job worker sheet: give out from the photo → receive with defects → rework → packed → green', async ({
+test('job workers → cloth → one block per job: allot, receive with defects + pack, rework → complete', async ({
   page,
 }) => {
   const mobile = test.info().project.name === 'mobile';
@@ -46,16 +46,13 @@ test('job worker sheet: give out from the photo → receive with defects → rew
   await page.getByRole('button', { name: 'Record cutting' }).click();
   await expect(page.getByRole('cell', { name: /CUT-\d+/ }).first()).toBeVisible();
 
-  // 1. pick the job worker
+  // 1. all the job workers → tap one
   await page.goto('/register');
-  const workerSelect = page.getByLabel('Job worker');
-  const meena = await workerSelect
-    .locator('option', { hasText: 'Meena Stitching Works' })
-    .getAttribute('value');
-  await workerSelect.selectOption(meena!);
+  await page.getByRole('button', { name: 'Meena Stitching Works' }).click();
+  await expect(page.getByRole('heading', { name: 'Meena Stitching Works' })).toBeVisible();
 
-  // 2. give out: first the cloth photo, then size + qty
-  await page.getByRole('button', { name: 'Give out to Meena Stitching Works' }).click();
+  // 2. give a new cloth: first its photo, then size + qty
+  await page.getByRole('button', { name: /Give a new cloth/ }).click();
   const which = page.getByRole('dialog', { name: /which cloth/ });
   await which.getByRole('button', { name: new RegExp(`^${code} · ${color}`) }).click();
   const give = page.getByRole('dialog', { name: 'Give out to Meena Stitching Works' });
@@ -64,16 +61,18 @@ test('job worker sheet: give out from the photo → receive with defects → rew
   await give.getByRole('button', { name: 'Give 5dz to Meena Stitching Works' }).click();
   await expect(give).toBeHidden();
 
-  // the row and its cells, by their names
-  const cellName = (col: string, value: string) => `${col} PIPE ${code} ${color}: ${value}`;
-  const shows = (col: string, value: string) =>
-    expect(page.getByLabel(cellName(col, value), { exact: true })).toBeVisible();
-  const open = (col: string) =>
-    page.getByRole('button', { name: new RegExp(`^${col} PIPE ${code} ${color}:`) }).click();
-  await shows('Qty', '5dz');
+  // 3. tap the cloth → the job worker's blocks for it (one block per job)
+  await page.getByRole('button', { name: `${code} · ${color} — open` }).click();
+  const block = page.getByRole('group', { name: new RegExp(`^${code} ${color} `) });
+  const shows = (part: string, value: string) =>
+    expect(block.getByLabel(`${part} PIPE: ${value}`, { exact: true })).toBeVisible();
+  const open = (part: string) =>
+    block.getByRole('button', { name: new RegExp(`^${part} PIPE:`) }).click();
+  await shows('Allotted', '5dz');
 
-  // 3. receive 4dz; 6 pieces are defective (stitching) — they go back to Meena
-  await open('Recd');
+  // 4. received 4dz; 6 pieces defective (stitching) — they go back to Meena; the good
+  //    ones are checked and packed in the same save
+  await open('Received');
   let d = page.getByRole('dialog', { name: `Receive — ${code} ${color} PIPE` });
   await d
     .getByRole('group', { name: 'Received now' })
@@ -84,31 +83,23 @@ test('job worker sheet: give out from the photo → receive with defects → rew
     .getByRole('textbox', { name: 'Pieces' })
     .fill('6');
   await d.getByRole('radio', { name: 'Stitching' }).click();
-  await expect(d.getByText('OK (passed):')).toContainText('3dz 6pc');
+  await expect(d.getByText('OK (passed) and packed:')).toContainText('3dz 6pc');
   await d.getByRole('button', { name: 'Save' }).click();
   await expect(d).toBeHidden();
-  await shows('Recd', '4dz');
-  await shows('Defect', '6pc');
-  const row = page.getByRole('row', { name: `${code} · ${color} PIPE` });
-  await expect(row).toContainText('1dz 6pc at job worker, 3dz 6pc to pack');
+  await shows('Received', '4dz');
+  await shows('Defects', '6pc');
+  await expect(block).not.toHaveAccessibleName(/complete/); // open until the defects are fixed
 
-  // 4. the rest and the 6 fixed come back — "All" fills it in
-  await open('Recd');
+  // 5. the rest and the 6 fixed come back — "All" fills it in
+  await open('Received');
   d = page.getByRole('dialog', { name: `Receive — ${code} ${color} PIPE` });
   await d.getByRole('button', { name: 'All (1dz 6pc)' }).click();
   await d.getByRole('button', { name: 'Save' }).click();
   await expect(d).toBeHidden();
-  await shows('Recd', '5dz 6pc');
+  await shows('Received', '5dz 6pc');
 
-  // 5. packed: all 5dz
-  await open('Packed');
-  d = page.getByRole('dialog', { name: `Packed — ${code} ${color} PIPE` });
-  await d.getByRole('button', { name: 'All (5dz)' }).click();
-  await d.getByRole('button', { name: 'Save' }).click();
-  await expect(d).toBeHidden();
-
-  // 6. done: it leaves "Pending" and is green under "Done"
-  await expect(row).toBeHidden();
-  await page.getByLabel('Show').selectOption('done');
-  await expect(page.getByRole('row', { name: `${code} · ${color} PIPE — done` })).toBeVisible();
+  // 6. the block is complete (green), and so is the cloth's tile
+  await expect(block).toHaveAccessibleName(/ — complete$/);
+  await page.getByRole('button', { name: /all cloths/ }).click();
+  await expect(page.getByRole('button', { name: `${code} · ${color} — complete` })).toBeVisible();
 });

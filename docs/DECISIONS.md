@@ -322,6 +322,23 @@ One line per locked decision; expand only when the reasoning is non-obvious.
   makes a repeat save a no-op. Packed is its own small window (date, qty, packer). Each
   number opens a small plain window instead of in-cell typing, so every entry carries
   its own date.
+  **Same day, refined:** three steps — all job workers' names → that worker's cloths
+  (photo tiles, + Give a new cloth) → ONE GRID PER JOB with Rate/dz · Allotted ·
+  Received · Defects · Packed · Checked by · Packed by; the grid (and its tile) turns
+  green when complete. Dates: today pre-filled, changeable, always present (owner's
+  choice), hidden in the grid. Checker and packer are separate (usually the same
+  person) and each entry carries their rate per dozen (`checkRatePaisePerDozen` on
+  receive, `packRatePaisePerDozen` on pack), pre-filled from their last rate on that size,
+  else their usual rate. The sheet's lines carry checkerName/packerName and last rates.
+  **Final shape (owner: "grid view … boxes like calendar blocks"; "only 3 parts: allotment
+  on top, below split into 2 — received and defects"):** step 2 = one tile per CLOTH
+  (code + colour) of that worker; step 3 = that worker's jobs on the cloth as equal BLOCKS
+  in a calendar-like grid, one block per job card: Allotted (per size) on top, Received |
+  Defects below. Packing moved INTO the receive window (`packStaffId` +
+  `packRatePaisePerDozen` on POST /api/sheet/receive): the good pieces are checked and
+  packed in the same transaction (bundles kept aside are left alone), so a block is green
+  once everything is back and defects have come back fixed. Leftover checked-unpacked
+  pieces (older entries) are packed from the block's ⋯.
 - **ADR-055** **Made for older, non-technical users** (owner, 2026-12-01: "the users are
   old and don't have a great sense of technology"). Home is a grid of big task buttons in
   the order goods move (Cloth Bought → Cutting → Contractor Work → Checking & Packing →

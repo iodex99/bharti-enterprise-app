@@ -63,6 +63,14 @@ export type SheetLine = {
   toCheckPcs: number;
   toPackPcs: number;
   done: boolean;
+  /** who checked this size last, at what rate per dozen — the pre-filled checker */
+  checkerId: number | null;
+  checkerName: string | null;
+  checkRatePaisePerDozen: number | null;
+  /** who packed it last, at what rate — the pre-filled packer (else the checker) */
+  packerId: number | null;
+  packerName: string | null;
+  packRatePaisePerDozen: number | null;
 };
 
 export type SheetBox = {
@@ -123,6 +131,11 @@ type Totals = {
   lastCheckIssueId: number;
   lastStaffId: number | null;
   lastStaffName: string | null;
+  lastCheckRate: number | null;
+  lastPackIssueId: number;
+  packerId: number | null;
+  packerName: string | null;
+  lastPackRate: number | null;
 };
 
 const emptyTotals = (): Totals => ({
@@ -139,6 +152,11 @@ const emptyTotals = (): Totals => ({
   lastCheckIssueId: 0,
   lastStaffId: null,
   lastStaffName: null,
+  lastCheckRate: null,
+  lastPackIssueId: 0,
+  packerId: null,
+  packerName: null,
+  lastPackRate: null,
 });
 
 /**
@@ -235,15 +253,49 @@ function totalsBySource(db: Db, officeId: number): Map<string, Totals> {
   for (const r of db
     .prepare(
       `WITH check_src AS (${CHECK_SRC})
-       SELECT cs.src, cs.ciId, cs.staffId, s.name
-       FROM check_src cs JOIN staff s ON s.id = cs.staffId`,
+       SELECT cs.src, cs.ciId, cs.staffId, s.name, ci.rate_paise_per_dozen AS rate
+       FROM check_src cs JOIN staff s ON s.id = cs.staffId
+       JOIN check_issues ci ON ci.id = cs.ciId`,
     )
-    .all(officeId) as Array<{ src: string; ciId: number; staffId: number; name: string }>) {
+    .all(officeId) as Array<{
+    src: string;
+    ciId: number;
+    staffId: number;
+    name: string;
+    rate: number;
+  }>) {
     const x = t(r.src);
     if (r.ciId > x.lastCheckIssueId) {
       x.lastCheckIssueId = r.ciId;
       x.lastStaffId = r.staffId;
       x.lastStaffName = r.name;
+      x.lastCheckRate = r.rate;
+    }
+  }
+
+  // the latest packer of each line, and the rate they were paid
+  for (const r of db
+    .prepare(
+      `WITH check_src AS (${CHECK_SRC}), pack_src AS (${PACK_SRC})
+       SELECT ps.src, p.id, p.staff_id AS staffId, s.name, p.rate_paise_per_dozen AS rate
+       FROM pack_issues p
+       JOIN pack_src ps ON ps.piId = p.id
+       JOIN staff s ON s.id = p.staff_id
+       WHERE p.kind = 'pack' AND p.voided_at IS NULL AND p.office_id = ? AND ps.src IS NOT NULL`,
+    )
+    .all(officeId, officeId) as Array<{
+    src: string;
+    id: number;
+    staffId: number;
+    name: string;
+    rate: number;
+  }>) {
+    const x = t(r.src);
+    if (r.id > x.lastPackIssueId) {
+      x.lastPackIssueId = r.id;
+      x.packerId = r.staffId;
+      x.packerName = r.name;
+      x.lastPackRate = r.rate;
     }
   }
 
@@ -332,6 +384,12 @@ function finishLine(
     toCheckPcs,
     toPackPcs,
     done: withContractorPcs === 0 && toCheckPcs === 0 && toPackPcs === 0,
+    checkerId: x.lastStaffId,
+    checkerName: x.lastStaffName,
+    checkRatePaisePerDozen: x.lastCheckRate,
+    packerId: x.packerId,
+    packerName: x.packerName,
+    packRatePaisePerDozen: x.lastPackRate,
   };
 }
 
@@ -911,6 +969,8 @@ function placeCheck(
     reason: string | null | undefined;
     staffId: number;
     date: string;
+    /** the checker's pay per dozen for a NEW hand-over; null = their usual rate */
+    rate?: number | null;
   },
   userId: number,
   ip: string | null,
@@ -961,7 +1021,7 @@ function placeCheck(
           lotType: lot.lotType,
           lotId: lot.lotId,
           qtyPcs: qty,
-          ratePaisePerDozen: null,
+          ratePaisePerDozen: opts.rate ?? null,
           notes: '',
         },
         userId,
@@ -1034,7 +1094,9 @@ export function receive(
   userId: number,
   ip: string | null,
 ): SheetResult {
-  const staffError = staffUsable(db, input.staffId, 'Checker');
+  const staffError =
+    staffUsable(db, input.staffId, 'Checker') ??
+    (input.packStaffId != null ? staffUsable(db, input.packStaffId, 'Packer') : null);
   if (staffError) return { ok: false, code: 400, error: staffError };
   return run(db, () => {
     const src = parseSource(input.source);
@@ -1079,7 +1141,11 @@ export function receive(
         { waitingPcs: waiting },
       );
     }
-    const check = { staffId: input.staffId, date: input.date };
+    const check = {
+      staffId: input.staffId,
+      date: input.date,
+      rate: input.checkRatePaisePerDozen ?? null,
+    };
     if (input.defectPcs > 0) {
       placeCheck(
         db,
@@ -1094,8 +1160,168 @@ export function receive(
     if (okPcs > 0) {
       placeCheck(db, office, lots, { ...check, kind: 'ok', qty: okPcs, reason: null }, userId, ip);
     }
-    return changed || waiting > 0;
+    // packed in the same save (owner: the block is Allotted · Received · Defects only —
+    // good pieces are packed as they are checked, by the packer named in the window).
+    // Bundles deliberately kept aside are left alone.
+    let packed = 0;
+    if (input.packStaffId != null) {
+      const pos = packPositions(db, office, src, lots);
+      packed =
+        pos.pool.reduce((s, p) => s + p.available, 0) +
+        pos.held.filter((p) => p.kind === 'pack').reduce((s, p) => s + p.held, 0);
+      if (packed > 0) {
+        placePack(
+          db,
+          office,
+          pos,
+          {
+            staffId: input.packStaffId,
+            qty: packed,
+            date: input.date,
+            rate: input.packRatePaisePerDozen ?? null,
+            bundles: false,
+          },
+          userId,
+          ip,
+        );
+      }
+    }
+    return changed || waiting > 0 || packed > 0;
   });
+}
+
+type PackPositions = {
+  pool: Array<{ lotType: 'check_issue' | 'opening'; lotId: number; available: number }>;
+  held: Array<{ id: number; staffId: number; kind: string; held: number }>;
+};
+
+/**
+ * Where a line's checked-but-unpacked pieces are: the checked pool per check issue (or
+ * the opening lot), packers' open hand-overs, and bundles kept aside.
+ */
+function packPositions(
+  db: Db,
+  office: Office,
+  src: ParsedSource,
+  lots: Array<{ lotType: 'receipt_line' | 'opening'; lotId: number }>,
+): PackPositions {
+  const checkIssueIds = checkIssuesOf(db, lots).map((i) => i.id);
+  const poolLots: Array<{ lotType: 'check_issue' | 'opening'; lotId: number }> = [
+    ...checkIssueIds.map((lotId) => ({ lotType: 'check_issue' as const, lotId })),
+  ];
+  if (src.kind === 'opening' && lots.length === 0) {
+    poolLots.push({ lotType: 'opening', lotId: src.id });
+  }
+  const pool = poolLots
+    .map((lot) => ({
+      ...lot,
+      available: bal(
+        db,
+        `SELECT COALESCE(SUM(qty),0) AS b FROM stock_ledger
+         WHERE stage = 'PACKING' AND office_id = ? AND staff_id IS NULL AND lot_type = ? AND lot_id = ?`,
+        office.id,
+        lot.lotType,
+        lot.lotId,
+      ),
+    }))
+    .filter((lot) => lot.available > 0);
+  const packIssues = new Map<number, { id: number; staffId: number; kind: string }>();
+  const q = db.prepare(
+    `SELECT p.id, p.staff_id AS staffId, p.kind FROM pack_issues p
+     JOIN pack_allocations pa ON pa.pack_issue_id = p.id
+     WHERE pa.packing_lot_type = ? AND pa.packing_lot_id = ? AND p.voided_at IS NULL
+       AND p.office_id = ? AND (p.kind = 'bundle' OR p.status = 'open')`,
+  );
+  for (const t of poolLots) {
+    for (const p of q.all(t.lotType, t.lotId, office.id) as Array<{
+      id: number;
+      staffId: number;
+      kind: string;
+    }>) {
+      packIssues.set(p.id, p);
+    }
+  }
+  const held = [...packIssues.values()]
+    .map((p) => ({
+      ...p,
+      held: bal(
+        db,
+        `SELECT COALESCE(SUM(qty),0) AS b FROM stock_ledger
+         WHERE stage = 'PACKING' AND lot_type = 'pack_issue' AND lot_id = ?`,
+        p.id,
+      ),
+    }))
+    .filter((p) => p.held > 0)
+    .sort((a, b) => a.id - b.id);
+  return { pool, held };
+}
+
+/**
+ * Pack `qty` pieces of a line: 1) pieces this packer already holds, 2) the checked pool
+ * (a new hand-over at the packer's rate), 3) bundles kept aside (only when asked —
+ * pieces kept aside are not packed by accident), 4) pieces another packer holds.
+ */
+function placePack(
+  db: Db,
+  office: Office,
+  pos: PackPositions,
+  opts: { staffId: number; qty: number; date: string; rate: number | null; bundles: boolean },
+  userId: number,
+  ip: string | null,
+): void {
+  let left = opts.qty;
+  const packFrom = (packIssueId: number, qty: number) => {
+    must(
+      recordPackResult(
+        db,
+        office,
+        packIssueId,
+        { resultDate: opts.date, qtyPacked: qty, qtyShort: 0, shortReason: null, notes: '' },
+        userId,
+        ip,
+      ),
+    );
+    left -= qty;
+  };
+  const allot = (lotType: 'check_issue' | 'opening' | 'pack_issue', lotId: number, qty: number) =>
+    must(
+      createPackIssue(
+        db,
+        office,
+        {
+          issueDate: opts.date,
+          staffId: opts.staffId,
+          lotType,
+          lotId,
+          qtyPcs: qty,
+          kind: 'pack',
+          label: '',
+          ratePaisePerDozen: opts.rate,
+          notes: '',
+        },
+        userId,
+        ip,
+      ),
+    ).id;
+  for (const p of pos.held.filter((x) => x.kind === 'pack' && x.staffId === opts.staffId)) {
+    if (left > 0) packFrom(p.id, Math.min(p.held, left));
+  }
+  for (const lot of pos.pool) {
+    if (left <= 0) break;
+    const qty = Math.min(lot.available, left);
+    packFrom(allot(lot.lotType, lot.lotId, qty), qty);
+  }
+  if (opts.bundles) {
+    for (const b of pos.held.filter((x) => x.kind === 'bundle')) {
+      if (left <= 0) break;
+      const qty = Math.min(b.held, left);
+      packFrom(allot('pack_issue', b.id, qty), qty);
+    }
+  }
+  for (const p of pos.held.filter((x) => x.kind === 'pack' && x.staffId !== opts.staffId)) {
+    if (left > 0) packFrom(p.id, Math.min(p.held, left));
+  }
+  if (left !== 0) throw new SheetStop(409, 'Could not place every piece — nothing was saved.');
 }
 
 /** Packed cell: checked goods packed into finished goods. */
@@ -1115,62 +1341,9 @@ export function setPacked(
     const delta = input.targetPcs - now.packedPcs;
     if (delta < 0) throw lowerError('Packed', now.packedPcs);
     if (delta === 0) return false;
-
-    // packing sources: the pool of passed pieces per check issue (or the opening lot)
-    const checkIssueIds = checkIssuesOf(db, lots).map((i) => i.id);
-    const poolLots: Array<{ lotType: 'check_issue' | 'opening'; lotId: number }> = [
-      ...checkIssueIds.map((lotId) => ({ lotType: 'check_issue' as const, lotId })),
-    ];
-    if (src.kind === 'opening' && lots.length === 0) {
-      poolLots.push({ lotType: 'opening', lotId: src.id });
-    }
-    const pool = poolLots
-      .map((lot) => ({
-        ...lot,
-        available: bal(
-          db,
-          `SELECT COALESCE(SUM(qty),0) AS b FROM stock_ledger
-           WHERE stage = 'PACKING' AND office_id = ? AND staff_id IS NULL AND lot_type = ? AND lot_id = ?`,
-          office.id,
-          lot.lotType,
-          lot.lotId,
-        ),
-      }))
-      .filter((lot) => lot.available > 0);
-
-    // pack issues already made from these sources: open "pack" hand-overs (the packer
-    // holds pieces not yet packed) and bundles kept aside
-    const allocTargets = poolLots;
-    const packIssues = new Map<number, { id: number; staffId: number; kind: string }>();
-    const q = db.prepare(
-      `SELECT p.id, p.staff_id AS staffId, p.kind FROM pack_issues p
-       JOIN pack_allocations pa ON pa.pack_issue_id = p.id
-       WHERE pa.packing_lot_type = ? AND pa.packing_lot_id = ? AND p.voided_at IS NULL
-         AND p.office_id = ? AND (p.kind = 'bundle' OR p.status = 'open')`,
-    );
-    for (const t of allocTargets) {
-      for (const p of q.all(t.lotType, t.lotId, office.id) as Array<{
-        id: number;
-        staffId: number;
-        kind: string;
-      }>) {
-        packIssues.set(p.id, p);
-      }
-    }
-    const held = [...packIssues.values()]
-      .map((p) => ({
-        ...p,
-        held: bal(
-          db,
-          `SELECT COALESCE(SUM(qty),0) AS b FROM stock_ledger
-           WHERE stage = 'PACKING' AND lot_type = 'pack_issue' AND lot_id = ?`,
-          p.id,
-        ),
-      }))
-      .filter((p) => p.held > 0)
-      .sort((a, b) => a.id - b.id);
+    const pos = packPositions(db, office, src, lots);
     const waiting =
-      pool.reduce((s, p) => s + p.available, 0) + held.reduce((s, p) => s + p.held, 0);
+      pos.pool.reduce((s, p) => s + p.available, 0) + pos.held.reduce((s, p) => s + p.held, 0);
     if (delta > waiting) {
       throw new SheetStop(
         409,
@@ -1180,61 +1353,20 @@ export function setPacked(
         { waitingPcs: waiting },
       );
     }
-
-    let left = delta;
-    const packFrom = (packIssueId: number, qty: number) => {
-      must(
-        recordPackResult(
-          db,
-          office,
-          packIssueId,
-          { resultDate: input.date, qtyPacked: qty, qtyShort: 0, shortReason: null, notes: '' },
-          userId,
-          ip,
-        ),
-      );
-      left -= qty;
-    };
-    const allot = (lotType: 'check_issue' | 'opening' | 'pack_issue', lotId: number, qty: number) =>
-      must(
-        createPackIssue(
-          db,
-          office,
-          {
-            issueDate: input.date,
-            staffId: input.staffId,
-            lotType,
-            lotId,
-            qtyPcs: qty,
-            kind: 'pack',
-            label: '',
-            ratePaisePerDozen: null,
-            notes: '',
-          },
-          userId,
-          ip,
-        ),
-      ).id;
-
-    // 1) pieces this packer already holds, 2) the checked pool, 3) bundles kept aside,
-    // 4) pieces handed to another packer — whoever holds them packed them
-    for (const p of held.filter((x) => x.kind === 'pack' && x.staffId === input.staffId)) {
-      if (left > 0) packFrom(p.id, Math.min(p.held, left));
-    }
-    for (const lot of pool) {
-      if (left <= 0) break;
-      const qty = Math.min(lot.available, left);
-      packFrom(allot(lot.lotType, lot.lotId, qty), qty);
-    }
-    for (const b of held.filter((x) => x.kind === 'bundle')) {
-      if (left <= 0) break;
-      const qty = Math.min(b.held, left);
-      packFrom(allot('pack_issue', b.id, qty), qty);
-    }
-    for (const p of held.filter((x) => x.kind === 'pack' && x.staffId !== input.staffId)) {
-      if (left > 0) packFrom(p.id, Math.min(p.held, left));
-    }
-    if (left !== 0) throw new SheetStop(409, 'Could not place every piece — nothing was saved.');
+    placePack(
+      db,
+      office,
+      pos,
+      {
+        staffId: input.staffId,
+        qty: delta,
+        date: input.date,
+        rate: input.packRatePaisePerDozen ?? null,
+        bundles: true,
+      },
+      userId,
+      ip,
+    );
     return true;
   });
 }

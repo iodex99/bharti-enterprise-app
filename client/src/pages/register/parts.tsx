@@ -20,12 +20,15 @@ export function BoxMore({
   isAdmin,
   canWrite,
   onUnstitched,
+  onPack,
   onCloseJob,
 }: {
   box: SheetBox;
   isAdmin: boolean;
   canWrite: boolean;
   onUnstitched: () => void;
+  /** checked pieces waiting to be packed (older entries, or a bundle kept aside) */
+  onPack: () => void;
   onCloseJob: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -53,6 +56,11 @@ export function BoxMore({
             {canWrite && box.jobCardId != null && box.withContractorPcs > 0 && !box.closed && (
               <button type="button" className={ITEM} onClick={act(onUnstitched)}>
                 Cloth came back without stitching
+              </button>
+            )}
+            {canWrite && box.toPackPcs > 0 && (
+              <button type="button" className={ITEM} onClick={act(onPack)}>
+                Pack the checked pieces still waiting
               </button>
             )}
             <Link

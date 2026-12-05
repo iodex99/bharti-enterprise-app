@@ -13,7 +13,63 @@ import { DzPcInput, MoneyInput } from '../../components/inputs';
 import { type SaveError, toSaveError, useSheetPost } from './save';
 import type { SheetBox, SheetLine } from './types';
 
-export type StaffOption = { id: number; name: string };
+/** A checker / packer and their usual pay per dozen (paise). */
+export type StaffOption = { id: number; name: string; rate: number | null };
+
+/**
+ * The rate to pre-fill for a checker or packer: what this person was paid last time on
+ * this size, else their usual rate.
+ */
+function rateFor(
+  staff: StaffOption[],
+  staffId: number | null,
+  last: { id: number | null; rate: number | null },
+): number | null {
+  if (staffId != null && staffId === last.id && last.rate != null) return last.rate;
+  return staff.find((s) => s.id === staffId)?.rate ?? null;
+}
+
+/** A person + their rate per dozen, side by side; changing the person refills the rate. */
+function WhoAndRate({
+  label,
+  staff,
+  staffId,
+  onStaff,
+  rate,
+  onRate,
+  last,
+}: {
+  label: string;
+  staff: StaffOption[];
+  staffId: number | null;
+  onStaff: (id: number | null) => void;
+  rate: number | null;
+  onRate: (r: number | null) => void;
+  last: { id: number | null; rate: number | null };
+}) {
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <StaffField
+        label={label}
+        staff={staff}
+        value={staffId}
+        onChange={(id) => {
+          onStaff(id);
+          onRate(rateFor(staff, id, last));
+        }}
+      />
+      <div>
+        <span className={LABEL}>Their rate per dozen (₹)</span>
+        <MoneyInput
+          key={`${staffId}-${rate}`}
+          paise={rate}
+          onChange={onRate}
+          placeholder="e.g. 3"
+        />
+      </div>
+    </div>
+  );
+}
 
 /** Plain words for the defect reasons (the same list the checking screen uses). */
 const DEFECT_WORDS: Record<string, string> = {
@@ -207,7 +263,28 @@ export function ReceiveWindow({
   const [received, setReceived] = useState<number | null>(null);
   const [defect, setDefect] = useState<number | null>(null);
   const [reason, setReason] = useState<string | null>(null);
-  const [staffId, setStaffId] = useState<number | null>(defaultStaffId ?? staff[0]?.id ?? null);
+  const lastChecker = { id: line.checkerId, rate: line.checkRatePaisePerDozen };
+  const [staffId, setStaffId] = useState<number | null>(
+    line.checkerId ?? defaultStaffId ?? staff[0]?.id ?? null,
+  );
+  const [checkRate, setCheckRate] = useState<number | null>(() =>
+    rateFor(staff, line.checkerId ?? defaultStaffId ?? staff[0]?.id ?? null, lastChecker),
+  );
+  // the good pieces are packed in the same save — usually by the same person
+  const lastPacker = { id: line.packerId, rate: line.packRatePaisePerDozen };
+  const firstPacker = line.packerId ?? line.checkerId ?? defaultStaffId ?? staff[0]?.id ?? null;
+  const [packerId, setPackerId] = useState<number | null>(firstPacker);
+  const [packRate, setPackRate] = useState<number | null>(() =>
+    rateFor(staff, firstPacker, lastPacker),
+  );
+  const changeChecker = (id: number | null) => {
+    // the packer follows the checker while they are the same person
+    if (packerId === staffId) {
+      setPackerId(id);
+      setPackRate(rateFor(staff, id, lastPacker));
+    }
+    setStaffId(id);
+  };
   const [excessReason, setExcessReason] = useState<string | null>(null);
   const [error, setError] = useState<SaveError | null>(null);
   const recd = received ?? 0;
@@ -224,6 +301,7 @@ export function ReceiveWindow({
     }
     if (def > 0 && !reason) return setError({ message: 'Pick what was wrong.' });
     if (!staffId) return setError({ message: 'Pick who checked.' });
+    if (!packerId) return setError({ message: 'Pick who packed.' });
     post.mutate(
       {
         path: 'receive',
@@ -235,6 +313,9 @@ export function ReceiveWindow({
           defectPcs: def,
           reason: def > 0 ? reason : null,
           staffId,
+          checkRatePaisePerDozen: checkRate,
+          packStaffId: packerId,
+          packRatePaisePerDozen: packRate,
           excessReason,
         },
       },
@@ -307,10 +388,27 @@ export function ReceiveWindow({
         )}
         {recd + unchecked - def > 0 && (
           <p className="text-base text-gray-800">
-            OK (passed): <b>{formatPieces(recd + unchecked - def)}</b>
+            OK (passed) and packed: <b>{formatPieces(recd + unchecked - def)}</b>
           </p>
         )}
-        <StaffField label="Checked by" staff={staff} value={staffId} onChange={setStaffId} />
+        <WhoAndRate
+          label="Checked by"
+          staff={staff}
+          staffId={staffId}
+          onStaff={changeChecker}
+          rate={checkRate}
+          onRate={setCheckRate}
+          last={lastChecker}
+        />
+        <WhoAndRate
+          label="Packed by"
+          staff={staff}
+          staffId={packerId}
+          onStaff={setPackerId}
+          rate={packRate}
+          onRate={setPackRate}
+          last={lastPacker}
+        />
         {error?.needReason && (
           <div className="border border-[#d4d4d4] p-2">
             <p className="mb-1 text-base font-semibold text-gray-900">{error.message}</p>
@@ -350,7 +448,13 @@ export function PackWindow({
   const post = useSheetPost();
   const [date, setDate] = useState(todayIST());
   const [now, setNow] = useState<number | null>(null);
-  const [staffId, setStaffId] = useState<number | null>(defaultStaffId ?? staff[0]?.id ?? null);
+  const lastPacker = { id: line.packerId, rate: line.packRatePaisePerDozen };
+  // most of the time the checker packs too — unless someone else packed this size before
+  const firstPacker = line.packerId ?? line.checkerId ?? defaultStaffId ?? staff[0]?.id ?? null;
+  const [staffId, setStaffId] = useState<number | null>(firstPacker);
+  const [packRate, setPackRate] = useState<number | null>(() =>
+    rateFor(staff, firstPacker, lastPacker),
+  );
   const [error, setError] = useState<SaveError | null>(null);
   const qty = now ?? 0;
 
@@ -364,7 +468,13 @@ export function PackWindow({
     post.mutate(
       {
         path: 'pack',
-        body: { date, source: line.source, staffId, targetPcs: line.packedPcs + qty },
+        body: {
+          date,
+          source: line.source,
+          staffId,
+          targetPcs: line.packedPcs + qty,
+          packRatePaisePerDozen: packRate,
+        },
       },
       {
         onSuccess: () => {
@@ -394,7 +504,15 @@ export function PackWindow({
         />
         <DateField label="Packing date" value={date} onChange={setDate} />
         <QtyField label="Packed now" pieces={now} onChange={setNow} all={line.toPackPcs} />
-        <StaffField label="Packed by" staff={staff} value={staffId} onChange={setStaffId} />
+        <WhoAndRate
+          label="Packed by"
+          staff={staff}
+          staffId={staffId}
+          onStaff={setStaffId}
+          rate={packRate}
+          onRate={setPackRate}
+          last={lastPacker}
+        />
         {error && <ErrorText>{error.message}</ErrorText>}
         <Button type="submit" className="w-full" disabled={post.isPending}>
           {post.isPending ? 'Saving…' : 'Save'}
@@ -462,7 +580,7 @@ export function GivenWindow({
           <QtyField label="Qty given" pieces={qty} onChange={setQty} />
         )}
         <div>
-          <span className={LABEL}>Rate per dozen (₹)</span>
+          <span className={LABEL}>Job worker's rate per dozen (₹)</span>
           <MoneyInput paise={rate} onChange={setRate} placeholder="e.g. 40" />
         </div>
         {error && <ErrorText>{error.message}</ErrorText>}
