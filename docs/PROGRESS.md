@@ -161,6 +161,9 @@ restart check and watching one real push land (go-live checklist items 3 and 14)
   under Pending Dues; phone bottom bar, 44px targets, status chips, folded filters,
   in-app photo viewer.
 
+**v1.0.42 (2026-12-05):** Details on every register block (the checking and packing
+history in one plain list).
+
 **v1.0.41 (2026-12-05):** tapping a job worker opens all their jobs as blocks (Give a new
 cloth first, newest jobs next).
 

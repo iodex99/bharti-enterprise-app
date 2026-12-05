@@ -11,6 +11,7 @@ import { requireAuth, requireRole } from '../middleware/auth';
 import { officeOf } from '../middleware/office';
 import { validateBody } from '../middleware/validate';
 import {
+  jobHistory,
   readyToGive,
   receive,
   setBack,
@@ -36,6 +37,21 @@ export function sheetRoutes(): Router {
       boxes: sheetBoxes(db, office.id, new Date().toISOString()),
       ready: readyToGive(db, office.id),
     });
+  });
+
+  /** Everything that happened on one job (or opening lot) — the block's "Details". */
+  router.get('/history/:key', requireAuth, (req, res) => {
+    const key = String(req.params.key);
+    if (!/^(job|opening):\d{1,12}$/.test(key)) {
+      res.status(400).json({ error: 'Unknown job.' });
+      return;
+    }
+    const events = jobHistory(getDb(), officeOf(req), key);
+    if (!events) {
+      res.status(404).json({ error: 'Job not found.' });
+      return;
+    }
+    res.json({ events });
   });
 
   const answer = (res: Response, result: SheetResult) => {

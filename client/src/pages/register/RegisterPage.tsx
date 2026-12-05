@@ -9,6 +9,7 @@ import { useAuth } from '../../lib/auth';
 import { Spinner } from '../../components/ui';
 import { CloseJobModal, GiveModal } from './GiveModal';
 import {
+  DetailsWindow,
   GivenWindow,
   PackWindow,
   ReceiveWindow,
@@ -63,6 +64,7 @@ export default function RegisterPage() {
   const [giving, setGiving] = useState<{ preset: ReadyGroup | null } | null>(null);
   const [unstitched, setUnstitched] = useState<SheetBox | null>(null);
   const [closing, setClosing] = useState<SheetBox | null>(null);
+  const [details, setDetails] = useState<SheetBox | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ['sheet'],
@@ -149,6 +151,13 @@ export default function RegisterPage() {
       )}
       {unstitched && <UnstitchedWindow box={unstitched} onClose={() => setUnstitched(null)} />}
       {closing && <CloseJobModal box={closing} onClose={() => setClosing(null)} />}
+      {details && (
+        <DetailsWindow
+          // the block may have changed since it was opened — show its latest numbers
+          box={boxes.find((b) => b.key === details.key) ?? details}
+          onClose={() => setDetails(null)}
+        />
+      )}
     </>
   );
 
@@ -227,6 +236,7 @@ export default function RegisterPage() {
         boxes={boxesOf(worker)}
         canWrite={canWrite}
         onOpen={(box, line, what) => setOpen({ box, line, what })}
+        onDetails={setDetails}
         more={(box) => (
           <BoxMore
             box={box}

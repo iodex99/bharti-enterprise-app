@@ -3,12 +3,15 @@ import {
   CHECK_REJECTION_REASONS,
   JOB_DISCREPANCY_REASONS,
   formatBusinessDate,
+  formatPaise,
   formatPieces,
   label as enumLabel,
   todayIST,
 } from '@shared';
 import clsx from 'clsx';
-import { Button, ErrorText, Modal } from '../../components/ui';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '../../api/client';
+import { Button, ErrorText, Modal, useIsCompact } from '../../components/ui';
 import { DzPcInput, MoneyInput } from '../../components/inputs';
 import { type SaveError, toSaveError, useSheetPost } from './save';
 import type { SheetBox, SheetLine } from './types';
@@ -649,6 +652,162 @@ export function UnstitchedWindow({ box, onClose }: { box: SheetBox; onClose: () 
           {post.isPending ? 'Saving…' : 'Save'}
         </Button>
       </form>
+    </Modal>
+  );
+}
+
+type JobEvent = {
+  date: string;
+  sizeCode: string;
+  kind:
+    | 'given'
+    | 'received'
+    | 'unstitched'
+    | 'ok'
+    | 'defect'
+    | 'missing'
+    | 'packed'
+    | 'pack_short'
+    | 'written_off';
+  qtyPcs: number;
+  by: string | null;
+  ratePaisePerDozen: number | null;
+  reason: string | null;
+};
+
+/**
+ * A block's "Details" (owner, 2026-12-05: checking and packing details "shown in a simpler
+ * way"): the job's totals, then everything that happened, oldest first — one plain row per
+ * event with the date, size, what happened, how many, and who (at what rate).
+ */
+export function DetailsWindow({ box, onClose }: { box: SheetBox; onClose: () => void }) {
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['sheet', 'history', box.key],
+    queryFn: () => api.get<{ events: JobEvent[] }>(`/api/sheet/history/${box.key}`),
+  });
+  const compact = useIsCompact();
+  const what = (e: JobEvent): string => {
+    switch (e.kind) {
+      case 'given':
+        return 'Given';
+      case 'received':
+        return 'Received';
+      case 'unstitched':
+        return 'Came back unstitched';
+      case 'ok':
+        return 'Checked — OK';
+      case 'defect':
+        return `Defect (${(DEFECT_WORDS[e.reason ?? ''] ?? enumLabel(e.reason ?? 'other')).toLowerCase()})${box.contractorName ? ' — back for fixing' : ''}`;
+      case 'missing':
+        return box.contractorName ? 'Missing — cut from pay' : 'Missing';
+      case 'packed':
+        return 'Packed';
+      case 'pack_short':
+        return `Lost while packing${e.reason ? ` (${enumLabel(e.reason).toLowerCase()})` : ''}`;
+      case 'written_off':
+        return `Written off — job closed${e.reason ? `: ${e.reason}` : ''}`;
+    }
+  };
+  const sum = (f: (l: SheetLine) => number) => box.lines.reduce((s, l) => s + f(l), 0);
+  const TH2 = 'border border-[#d4d4d4] bg-[#f2f2f2] px-2 py-1 text-left font-semibold';
+  const TD2 = 'border border-[#d4d4d4] px-2 py-1';
+  return (
+    <Modal
+      title={`Details — ${box.modelCode} ${box.colorName} (${box.docNo})`}
+      open
+      onClose={onClose}
+      wide
+    >
+      <div className="space-y-3">
+        <Facts
+          rows={[
+            ['Job worker', box.contractorName ?? 'Opening stock'],
+            ...(box.jobCardId != null
+              ? ([['Allotted', formatPieces(sum((l) => l.givenPcs ?? 0))]] as Array<
+                  [string, ReactNode]
+                >)
+              : []),
+            ['Received', formatPieces(sum((l) => l.backPcs))],
+            ['Defects', formatPieces(sum((l) => l.defectPcs))],
+            ['OK (passed checking)', formatPieces(sum((l) => l.okPcs))],
+            ['Packed', formatPieces(sum((l) => l.packedPcs))],
+            ...(box.jobCardId != null
+              ? ([['Still with job worker', formatPieces(box.withContractorPcs)]] as Array<
+                  [string, ReactNode]
+                >)
+              : []),
+            ['Status', box.done ? 'Complete' : 'Open'],
+          ]}
+        />
+        {isLoading && <p className="text-base text-gray-700">Loading…</p>}
+        {error && <ErrorText>Could not load the details.</ErrorText>}
+        {data && compact && (
+          // a phone: one bordered row per event instead of five squeezed columns
+          <ul aria-label="What happened" className="border-l border-r border-t border-[#d4d4d4]">
+            {data.events.map((e, i) => (
+              <li key={i} className="border-b border-[#d4d4d4] px-2 py-1.5">
+                <div className="flex justify-between gap-2 text-sm text-gray-600">
+                  <span>{formatBusinessDate(e.date)}</span>
+                  <span>{e.sizeCode}</span>
+                </div>
+                <div className="flex items-baseline justify-between gap-2 text-base">
+                  <span className="text-gray-900">{what(e)}</span>
+                  <span className="whitespace-nowrap font-semibold tabular-nums">
+                    {formatPieces(e.qtyPcs)}
+                  </span>
+                </div>
+                {(e.by || e.ratePaisePerDozen != null) && (
+                  <div className="text-sm text-gray-600">
+                    {[
+                      e.by,
+                      e.ratePaisePerDozen != null ? `${formatPaise(e.ratePaisePerDozen)}/dz` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {data && !compact && (
+          <div className="relative overflow-x-auto">
+            <table aria-label="What happened" className="w-full border-collapse text-base">
+              <thead>
+                <tr>
+                  <th className={TH2}>Date</th>
+                  <th className={TH2}>Size</th>
+                  <th className={TH2}>What happened</th>
+                  <th className={clsx(TH2, 'text-right')}>Qty</th>
+                  <th className={TH2}>By</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.events.map((e, i) => (
+                  <tr key={i}>
+                    <td className={clsx(TD2, 'whitespace-nowrap')}>{formatBusinessDate(e.date)}</td>
+                    <td className={TD2}>{e.sizeCode}</td>
+                    <td className={TD2}>{what(e)}</td>
+                    <td className={clsx(TD2, 'whitespace-nowrap text-right tabular-nums')}>
+                      {formatPieces(e.qtyPcs)}
+                    </td>
+                    <td className={clsx(TD2, 'whitespace-nowrap')}>
+                      {[
+                        e.by,
+                        e.ratePaisePerDozen != null
+                          ? `${formatPaise(e.ratePaisePerDozen)}/dz`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </Modal>
   );
 }

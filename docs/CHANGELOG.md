@@ -5,6 +5,10 @@ commit messages; this file is the human-curated history.
 
 ## Unreleased
 
+- 2026-12-05 — **Details on every register block.** One plain list of everything that
+  happened on the job — given, received, checked OK, defects and why, missing, packed —
+  with dates, who checked/packed and their rates, and the job's totals on top. New
+  `GET /api/sheet/history/:key`.
 - 2026-12-05 — **Work Register: a job worker opens straight on all their jobs.** No cloth
   step: "Give a new cloth" is always the first block, then the newest jobs, older ones
   after; each block shows its cloth photo, code · colour and job number.

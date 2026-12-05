@@ -101,4 +101,14 @@ test('job worker → all their jobs as blocks: give, receive with defects + pack
 
   // 6. the block is complete (green)
   await expect(block).toHaveAccessibleName(/ — complete$/);
+
+  // 7. Details: everything that happened, in plain rows (who checked, who packed)
+  await block.getByRole('button', { name: /^Details of/ }).click();
+  const details = page.getByRole('dialog', { name: new RegExp(`^Details — ${code} ${color}`) });
+  const happened = details.getByLabel('What happened');
+  await expect(happened).toContainText('Given');
+  await expect(happened).toContainText('Defect (stitching)');
+  await expect(happened).toContainText('Checked — OK');
+  await expect(happened).toContainText('Packed');
+  await details.getByRole('button', { name: 'Close' }).click();
 });

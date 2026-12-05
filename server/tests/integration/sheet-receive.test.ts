@@ -348,4 +348,36 @@ describe('Register — receive also packs (blocks show Allotted · Received · D
     expect(box.done).toBe(true);
     expect(runReconciliation(ctx.db).ok).toBe(true);
   });
+
+  it('Details: everything that happened on the job, in order, with who and at what rate', async () => {
+    const res = await request(ctx.app).get(`/api/sheet/history/job:${card2}`).set('Cookie', owner);
+    expect(res.status).toBe(200);
+    const rows = (
+      res.body.events as Array<{
+        kind: string;
+        qtyPcs: number;
+        by: string | null;
+        ratePaisePerDozen: number | null;
+        reason: string | null;
+      }>
+    ).map((e) => [e.kind, e.qtyPcs, e.by, e.ratePaisePerDozen, e.reason]);
+    expect(rows).toEqual([
+      ['given', 24, null, 4000, null],
+      ['received', 24, null, null, null],
+      // the save records the defective pieces first, then the good ones
+      ['defect', 4, 'Pooja', 300, 'elastic_issue'],
+      ['ok', 20, 'Pooja', 300, null],
+      ['packed', 20, 'Ravi', 260, null],
+      ['received', 4, null, null, null],
+      ['ok', 4, 'Pooja', 300, null],
+      ['packed', 4, 'Pooja', 300, null],
+    ]);
+    // unknown / other-office jobs are refused
+    expect(
+      (await request(ctx.app).get('/api/sheet/history/job:999999').set('Cookie', owner)).status,
+    ).toBe(404);
+    expect(
+      (await request(ctx.app).get('/api/sheet/history/drop table').set('Cookie', owner)).status,
+    ).toBe(400);
+  });
 });

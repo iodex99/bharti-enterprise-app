@@ -102,12 +102,15 @@ export function JobBlock({
   box,
   canWrite,
   onOpen,
+  onDetails,
   more,
 }: {
   box: SheetBox;
   canWrite: boolean;
   onOpen: (line: SheetLine, open: Open) => void;
-  /** the block's "⋯" (unstitched, pack waiting, full details, close) */
+  /** everything that happened on the job — dates, checker, packer, rates */
+  onDetails: () => void;
+  /** the block's "⋯" (unstitched, pack waiting, corrections, close) */
   more?: React.ReactNode;
 }) {
   const tap = (line: SheetLine, open: Open) =>
@@ -133,6 +136,14 @@ export function JobBlock({
           </p>
           <p className="text-xs">{box.docNo}</p>
         </div>
+        <button
+          type="button"
+          onClick={onDetails}
+          aria-label={`Details of ${box.modelCode} ${box.colorName} ${box.docNo}`}
+          className="min-h-[32px] border border-[#d4d4d4] bg-[#f2f2f2] px-2 text-sm text-gray-800 hover:bg-gray-200"
+        >
+          Details
+        </button>
         {more}
       </div>
       {/* 1 — allotment, across the top */}
@@ -188,10 +199,12 @@ export function JobBlocks({
   onOpen,
   first,
   more,
+  onDetails,
 }: {
   boxes: SheetBox[];
   canWrite: boolean;
   onOpen: (box: SheetBox, line: SheetLine, open: Open) => void;
+  onDetails: (box: SheetBox) => void;
   more?: (box: SheetBox) => React.ReactNode;
   /** an extra block at the start — "+ Give a new cloth" */
   first?: React.ReactNode;
@@ -206,6 +219,7 @@ export function JobBlocks({
           canWrite={canWrite}
           onOpen={(line, open) => onOpen(box, line, open)}
           more={more?.(box)}
+          onDetails={() => onDetails(box)}
         />
       ))}
     </div>

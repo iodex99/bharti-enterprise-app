@@ -156,9 +156,20 @@ back than given asks why first.
 **Allotted** (tap the number): the allotment date, the qty (changeable until anything comes
 back) and the job worker's rate per dozen.
 
+**Details** on a block: everything that happened on that job in one plain list, oldest
+first — the date, size, what happened (given, received, checked OK, defect and why,
+missing, packed), how many, and who did it at what rate per dozen — with the job's totals
+(allotted, received, defects, OK, packed, still with the job worker) on top. This is where
+the checking and packing details are.
+
+**When is a job finished?** It stays **open (white)** until every defective piece has come
+back fixed, been checked and packed. **Missing** pieces don't hold it open — they cannot
+come back, so they are cut from the job worker's pay instead. If the job worker lost the
+rest, the Admin closes the job (⋯).
+
 **⋯** on a block: **Cloth came back without stitching**, **Pack the checked pieces still
-waiting** (only for older entries checked but not packed), **Full details / correct a
-mistake**, and — Admin — **Job worker lost the rest — close this job**. Numbers only go
+waiting** (only for older entries checked but not packed), **Correct a mistake — Job
+Records**, and — Admin — **Job worker lost the rest — close this job**. Numbers only go
 up here; saving the same thing twice by accident is refused. The older detailed screens are
 under **Look up → Job Records** and **Checking Records**.
 

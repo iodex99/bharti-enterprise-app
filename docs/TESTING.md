@@ -77,7 +77,8 @@ a repeated save refused, defect reason required, missing off the pay, defects ca
 what is unchecked, excess asks why, packing turns the row green, reconciliation green.
 Checker rate typed on an entry lands on the hand-over; a different packer at their own
 rate; the line carries checker/packer names and last rates. The e2e journey taps the job
-worker (all their jobs as blocks, Give a new cloth first), gives a new cloth from its photo, receives with defects,
+worker (all their jobs as blocks, Give a new cloth first), opens a block's Details (given,
+defect, checked OK, packed), gives a new cloth from its photo, receives with defects,
 receives the rest with All (checked AND packed in the same save), and sees the block and
 its cloth tile complete. Server: receive with `packStaffId` packs the good pieces by that
 packer at their rate; the block stays open until the defects come back fixed.

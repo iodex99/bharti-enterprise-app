@@ -596,6 +596,241 @@ function lastEntryAt(db: Db, box: SheetBox): string {
   return row.d ?? '';
 }
 
+/** One thing that happened on a job, for the block's "Details" (owner, 2026-12-05). */
+export type JobEvent = {
+  date: string;
+  /** when it was typed in — orders events on the same date */
+  at: string;
+  sizeCode: string;
+  kind:
+    | 'given'
+    | 'received'
+    | 'unstitched'
+    | 'ok'
+    | 'defect'
+    | 'missing'
+    | 'packed'
+    | 'pack_short'
+    | 'written_off';
+  qtyPcs: number;
+  /** who did it (checker / packer), if anyone */
+  by: string | null;
+  /** their pay per dozen (checker, packer) or the job worker's rate (given) */
+  ratePaisePerDozen: number | null;
+  /** defect reason, short reason, or the close note */
+  reason: string | null;
+};
+
+/**
+ * Everything that happened on ONE job (or one go-live opening lot), oldest first: given,
+ * received, checked (OK / defects by reason / missing, with the checker and rate), packed
+ * (with the packer and rate), written off. Read from the documents themselves.
+ */
+export function jobHistory(db: Db, office: Office, key: string): JobEvent[] | null {
+  const [kind, raw] = key.split(':');
+  const id = Number(raw);
+  const events: JobEvent[] = [];
+  // the received batches / opening lot whose checking belongs to this job
+  let lotsSql: string;
+  if (kind === 'job') {
+    const card = db
+      .prepare(
+        `SELECT j.id, j.issue_date, j.created_at, j.closed_at, j.close_note
+         FROM job_cards j WHERE j.id = ? AND j.office_id = ? AND j.voided_at IS NULL`,
+      )
+      .get(id, office.id) as
+      | {
+          id: number;
+          issue_date: string;
+          created_at: string;
+          closed_at: string | null;
+          close_note: string;
+        }
+      | undefined;
+    if (!card) return null;
+    for (const r of db
+      .prepare(
+        `SELECT s.code AS sizeCode, l.qty_issued_pcs AS qty, l.rate_paise_per_dozen AS rate
+         FROM job_card_lines l JOIN sizes s ON s.id = l.size_id
+         WHERE l.job_card_id = ? ORDER BY s.sort_order, s.code`,
+      )
+      .all(id) as Array<{ sizeCode: string; qty: number; rate: number }>) {
+      events.push({
+        date: card.issue_date,
+        at: card.created_at,
+        sizeCode: r.sizeCode,
+        kind: 'given',
+        qtyPcs: r.qty,
+        by: null,
+        ratePaisePerDozen: r.rate,
+        reason: null,
+      });
+    }
+    for (const r of db
+      .prepare(
+        `SELECT r.receipt_date AS date, r.created_at AS at, s.code AS sizeCode, rl.qty_pcs AS qty,
+                rl.return_type AS type
+         FROM job_receipt_lines rl
+         JOIN job_receipts r ON r.id = rl.job_receipt_id AND r.voided_at IS NULL
+         JOIN job_card_lines l ON l.id = rl.job_card_line_id
+         JOIN sizes s ON s.id = l.size_id
+         WHERE r.job_card_id = ?`,
+      )
+      .all(id) as Array<{
+      date: string;
+      at: string;
+      sizeCode: string;
+      qty: number;
+      type: string;
+    }>) {
+      events.push({
+        date: r.date,
+        at: r.at,
+        sizeCode: r.sizeCode,
+        kind: r.type === 'stitched' ? 'received' : 'unstitched',
+        qtyPcs: r.qty,
+        by: null,
+        ratePaisePerDozen: null,
+        reason: null,
+      });
+    }
+    for (const r of db
+      .prepare(
+        `SELECT s.code AS sizeCode, -sl.qty AS qty, sl.created_at AS at
+         FROM stock_ledger sl
+         JOIN job_card_lines l ON l.id = sl.lot_id AND l.job_card_id = ?
+         JOIN sizes s ON s.id = l.size_id
+         WHERE sl.ref_type = 'job_shortage' AND sl.lot_type = 'job_line'`,
+      )
+      .all(id) as Array<{ sizeCode: string; qty: number; at: string }>) {
+      events.push({
+        date: (card.closed_at ?? r.at).slice(0, 10),
+        at: r.at,
+        sizeCode: r.sizeCode,
+        kind: 'written_off',
+        qtyPcs: r.qty,
+        by: null,
+        ratePaisePerDozen: null,
+        reason: card.close_note || null,
+      });
+    }
+    lotsSql = `SELECT 'receipt_line' AS t, rl.id AS i FROM job_receipt_lines rl
+               JOIN job_card_lines l ON l.id = rl.job_card_line_id AND l.job_card_id = ${id}`;
+  } else {
+    const o = db
+      .prepare(
+        'SELECT id FROM opening_balances WHERE id = ? AND office_id = ? AND voided_at IS NULL',
+      )
+      .get(id, office.id);
+    if (!o) return null;
+    lotsSql = `SELECT 'opening' AS t, ${id} AS i`;
+  }
+
+  // checking: each result session, split into OK / defects by reason / missing
+  const checks = db
+    .prepare(
+      `WITH lots AS (${lotsSql})
+       SELECT cr.id, cr.result_date AS date, cr.created_at AS at, cr.qty_passed AS ok,
+              cr.qty_missing AS missing, st.name AS by, ci.rate_paise_per_dozen AS rate,
+              s.code AS sizeCode
+       FROM check_results cr
+       JOIN check_issues ci ON ci.id = cr.check_issue_id AND ci.voided_at IS NULL
+       JOIN check_allocations a ON a.check_issue_id = ci.id
+       JOIN lots ON lots.t = a.checking_lot_type AND lots.i = a.checking_lot_id
+       JOIN staff st ON st.id = ci.staff_id
+       JOIN sizes s ON s.id = ci.size_id`,
+    )
+    .all() as Array<{
+    id: number;
+    date: string;
+    at: string;
+    ok: number;
+    missing: number;
+    by: string;
+    rate: number;
+    sizeCode: string;
+  }>;
+  const rejectionsOf = db.prepare(
+    'SELECT reason, qty_pcs AS qty FROM check_result_rejections WHERE check_result_id = ?',
+  );
+  for (const c of checks) {
+    const base = {
+      date: c.date,
+      at: c.at,
+      sizeCode: c.sizeCode,
+      by: c.by,
+      ratePaisePerDozen: c.rate,
+    };
+    if (c.ok > 0) events.push({ ...base, kind: 'ok', qtyPcs: c.ok, reason: null });
+    for (const r of rejectionsOf.all(c.id) as Array<{ reason: string; qty: number }>) {
+      events.push({ ...base, kind: 'defect', qtyPcs: r.qty, reason: r.reason });
+    }
+    if (c.missing > 0)
+      events.push({ ...base, kind: 'missing', qtyPcs: c.missing, reason: 'missing' });
+  }
+
+  // packing: results of "pack" hand-overs made from this job's checked pieces
+  const packs = db
+    .prepare(
+      `WITH lots AS (${lotsSql}),
+            cis AS (SELECT a.check_issue_id AS ci FROM check_allocations a
+                    JOIN lots ON lots.t = a.checking_lot_type AND lots.i = a.checking_lot_id)
+       SELECT DISTINCT pr.id, pr.result_date AS date, pr.created_at AS at, pr.qty_packed AS packed,
+              pr.qty_short AS short, pr.short_reason AS shortReason, st.name AS by,
+              p.rate_paise_per_dozen AS rate, s.code AS sizeCode
+       FROM pack_results pr
+       JOIN pack_issues p ON p.id = pr.pack_issue_id AND p.voided_at IS NULL
+       JOIN pack_allocations pa ON pa.pack_issue_id = p.id
+       JOIN staff st ON st.id = p.staff_id
+       JOIN sizes s ON s.id = p.size_id
+       WHERE (pa.packing_lot_type = 'check_issue' AND pa.packing_lot_id IN (SELECT ci FROM cis))
+          OR (${kind === 'opening' ? 1 : 0} = 1 AND pa.packing_lot_type = 'opening' AND pa.packing_lot_id = ${id})`,
+    )
+    .all() as Array<{
+    id: number;
+    date: string;
+    at: string;
+    packed: number;
+    short: number;
+    shortReason: string | null;
+    by: string;
+    rate: number;
+    sizeCode: string;
+  }>;
+  for (const k of packs) {
+    const base = {
+      date: k.date,
+      at: k.at,
+      sizeCode: k.sizeCode,
+      by: k.by,
+      ratePaisePerDozen: k.rate,
+    };
+    if (k.packed > 0) events.push({ ...base, kind: 'packed', qtyPcs: k.packed, reason: null });
+    if (k.short > 0) {
+      events.push({ ...base, kind: 'pack_short', qtyPcs: k.short, reason: k.shortReason });
+    }
+  }
+
+  const order: Record<JobEvent['kind'], number> = {
+    given: 0,
+    received: 1,
+    unstitched: 1,
+    ok: 2,
+    defect: 2,
+    missing: 2,
+    packed: 3,
+    pack_short: 3,
+    written_off: 4,
+  };
+  return events.sort(
+    (a, b) =>
+      a.date.localeCompare(b.date) ||
+      a.at.localeCompare(b.at) ||
+      order[a.kind] - order[b.kind] ||
+      a.sizeCode.localeCompare(b.sizeCode),
+  );
+}
+
 /** Cut pieces not yet given to anyone, grouped code + color → sizes. */
 export function readyToGive(db: Db, officeId: number): ReadyToGive[] {
   const rows = db

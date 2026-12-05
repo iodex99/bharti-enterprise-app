@@ -67,7 +67,7 @@ export function BoxMore({
               className={ITEM}
               to={box.jobCardId != null ? `/jobs?open=${box.jobCardId}` : '/checking'}
             >
-              Full details / correct a mistake ({box.docNo})
+              Correct a mistake — Job Records ({box.docNo})
             </Link>
             {isAdmin && box.jobCardId != null && box.withContractorPcs > 0 && !box.closed && (
               <button type="button" className={`${ITEM} text-red-700`} onClick={act(onCloseJob)}>

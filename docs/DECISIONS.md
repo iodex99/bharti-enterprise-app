@@ -342,6 +342,11 @@ One line per locked decision; expand only when the reasoning is non-obvious.
   **Then (owner):** tapping a job worker opens ALL their jobs as blocks at once (no cloth
   step) — "+ Give a new cloth" always first, then newest jobs first, older after; each
   block carries its cloth's photo, code · colour and job number.
+  **Details (owner: checking/packing details "shown in a simpler way"):** every block has a
+  Details button — the job's totals and one plain row per event (date, size, what happened,
+  qty, who + rate), read from the documents by `GET /api/sheet/history/:key`; on a phone
+  one bordered row per event. A job stays open until rework comes back fixed; missing
+  pieces never hold it open (deducted from pay).
 - **ADR-055** **Made for older, non-technical users** (owner, 2026-12-01: "the users are
   old and don't have a great sense of technology"). Home is a grid of big task buttons in
   the order goods move (Cloth Bought → Cutting → Contractor Work → Checking & Packing →
