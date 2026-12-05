@@ -102,7 +102,7 @@ const DEFS: Record<string, MasterDef> = {
     empty: { name: '', contactPerson: '', mobile: '', address: '', gstin: '', notes: '' },
   },
   contractors: {
-    title: 'Contractors',
+    title: 'Job Workers',
     singular: 'contractor',
     schema: contractorSchema,
     columns: [
@@ -117,7 +117,7 @@ const DEFS: Record<string, MasterDef> = {
       { key: 'imagePath', header: 'Payment QR', render: (r) => <QrLink path={r.imagePath as string | null} /> },
     ],
     fields: [
-      { kind: 'text', name: 'name', label: 'Contractor name', required: true },
+      { kind: 'text', name: 'name', label: 'Job worker name', required: true },
       { kind: 'text', name: 'contactPerson', label: 'Contact person' },
       { kind: 'text', name: 'mobile', label: 'Mobile number' },
       { kind: 'textarea', name: 'address', label: 'Address' },

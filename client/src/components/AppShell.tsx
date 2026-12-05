@@ -17,58 +17,26 @@ type NavItem = {
 type NavSection = { title: string; items: NavItem[] };
 
 /**
- * Plain everyday words (ADR-055): the people using this are not computer people, so the
- * menu says what the work IS, in the order it happens. Same names and icons as the big
- * buttons on Home, so there is one vocabulary to learn.
+ * ONE short list, no sections (owner, 2026-12-05: "most of the work is done from the
+ * Work Register — remove the other things and simplify the whole app"). The daily work in
+ * the order it happens; the rarely used screens live on two plain pages — Names & lists,
+ * and More (history, corrections, settings). Same names and icons as Home.
  */
 const NAV: NavSection[] = [
   {
     title: '',
-    items: [{ to: '/', label: 'Home', icon: '🏠' }],
-  },
-  {
-    title: 'Daily work',
     items: [
+      { to: '/', label: 'Home', icon: '🏠' },
       { to: '/purchases', label: 'Cloth Bought', icon: '🧾' },
       { to: '/cutting', label: 'Cutting', icon: '✂️' },
-      // everything after cutting, in one sheet (ADR-056)
+      // everything after cutting (ADR-056)
       { to: '/register', label: 'Work Register', icon: '📒' },
-      { to: '/dispatches', label: 'Goods Sent Out', icon: '🚚' },
-      // contractors' performance and everyone's ledgers live under Payments Due
       { to: '/dues', label: 'Payments Due', icon: '💰' },
-    ],
-  },
-  {
-    title: 'Look up',
-    items: [
       { to: '/stock/raw', label: 'Stock', icon: '📦' },
-      { to: '/discrepancies', label: 'Short / Extra Pieces', icon: '⚖️' },
-      { to: '/reports', label: 'Reports', icon: '📊' },
-      { to: '/trace', label: 'Find a Batch', icon: '🧭' },
-      // the detailed screens behind the register: corrections, bundles, history
-      { to: '/jobs', label: 'Job Records', icon: '🧵' },
-      { to: '/checking', label: 'Checking Records', icon: '🔍' },
-    ],
-  },
-  {
-    title: 'Names & lists',
-    items: [
-      { to: '/masters/colors', label: 'Colors', icon: '🎨' },
-      { to: '/masters/sizes', label: 'Sizes', icon: '📏' },
-      { to: '/masters/vendors', label: 'Cloth Sellers', icon: '🏬' },
-      { to: '/masters/contractors', label: 'Contractors', icon: '🧵' },
-      { to: '/masters/staff', label: 'Checkers & Packers', icon: '🧍' },
-    ],
-  },
-  {
-    title: 'Admin',
-    items: [
-      { to: '/admin/offices', label: 'Offices', icon: '🏢', roles: ['admin'] },
-      { to: '/admin/opening-balances', label: 'Opening Stock', icon: '🧮', roles: ['admin'] },
-      { to: '/admin/users', label: 'Users', icon: '👥', roles: ['admin'] },
-      { to: '/admin/audit', label: 'Who Changed What', icon: '📜', roles: ['admin'] },
-      { to: '/admin/backups', label: 'Backups', icon: '💾', roles: ['admin'] },
-      { to: '/admin/system', label: 'App Health', icon: '🩺', roles: ['admin'] },
+      { to: '/dispatches', label: 'Goods Sent Out', icon: '🚚', roles: ['admin', 'owner'] },
+      { to: '/reports', label: 'Reports', icon: '📊', roles: ['admin', 'owner'] },
+      { to: '/lists', label: 'Names & lists', icon: '📋' },
+      { to: '/more', label: 'More', icon: '⋯' },
     ],
   },
 ];

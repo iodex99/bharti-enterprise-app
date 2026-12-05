@@ -42,7 +42,12 @@ test('forced password change flow for a fresh user', async ({ page }) => {
 test('admin manages users', async ({ page }) => {
   await signIn(page, 'admin', 'Admin@123');
   await openNav(page);
-  await page.getByRole('link', { name: 'Users' }).click();
+  // settings sit on the "More" page, not in the main menu
+  await page
+    .getByRole('navigation', { name: 'Main menu' })
+    .getByRole('link', { name: 'More' })
+    .click();
+  await page.getByRole('main').getByRole('link', { name: /Users/ }).click();
   await expect(page.getByRole('heading', { name: 'Users' })).toBeVisible();
 
   const username = `e2e-${test.info().project.name}`;

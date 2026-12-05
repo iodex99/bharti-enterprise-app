@@ -5,6 +5,12 @@ commit messages; this file is the human-curated history.
 
 ## Unreleased
 
+- 2026-12-05 — **One short menu.** Home, Cloth Bought, Cutting, Work Register, Payments
+  Due, Stock (+ Goods Sent Out and Reports for owner/Admin), Names & lists, More. The
+  five lists are on one Names & lists page; Short / Extra Pieces, Find a Batch, Job
+  Records, Checking Records and the Admin settings are on one More page. Contractors are
+  called Job Workers everywhere. Nothing removed — every screen is still one tap away.
+  ADR-057.
 - 2026-12-05 — **Details on every register block.** One plain list of everything that
   happened on the job — given, received, checked OK, defects and why, missing, packed —
   with dates, who checked/packed and their rates, and the job's totals on top. New

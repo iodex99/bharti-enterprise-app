@@ -282,6 +282,14 @@ One line per locked decision; expand only when the reasoning is non-obvious.
 - **ADR-052** **Receiving goods needs no photo** (supersedes ADR-032). The code's photo —
   the cloth photo from the purchase — identifies returned goods on the receive form and
   in checking; `imagePath` on receipts is optional and old receipt photos are kept.
+- **ADR-057** **One short menu** (owner, 2026-12-05: "most of the work is done from the
+  Work Register — remove the other things and simplify the whole app"). The menu is one list
+  without sections: Home, Cloth Bought, Cutting, Work Register, Payments Due, Stock, (Goods
+  Sent Out, Reports — owner/Admin), Names & lists, More. The rarely used screens are folded
+  onto two plain hub pages (`/lists`, `/more`, client/src/pages/HubPage.tsx): the five
+  lists, and history / corrections / settings (admin-only items filtered by role). Nothing
+  is deleted — every route still works (links, alerts, the register's ⋯ corrections). The
+  Contractors list is titled "Job Workers", matching the register.
 - **ADR-056** **The Work Register: everything after cutting in one Excel-style sheet**
   (owner, 2026-12-02). Purchase and cutting stay as they are; giving out, receiving,
   checking and packing are entered in ONE register. One box = one job card (contractor +

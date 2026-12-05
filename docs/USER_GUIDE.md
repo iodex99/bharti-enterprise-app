@@ -20,21 +20,18 @@ Text, buttons and boxes are a size bigger than usual, and every window has a lar
 **Pack**…) always stays in sight at the bottom, even when the window is taller than the
 screen.
 
-**The names on the screen** (the menu and the Home buttons use the same words):
+**The menu** is one short list — the daily work in the order it happens:
 
 | On the screen | What it is |
 |---|---|
-| 🧾 **Cloth Bought** | Purchases — cloth coming in |
-| ✂️ **Cutting** | Cutting cloth into pieces; the code is given here |
-| 📒 **Work Register** | Everything after cutting: give out, back, defects, OK, packed |
-| 🧵 **Job Records** / 🔍 **Checking Records** | The detail behind the register (corrections, history) |
-| 🚚 **Goods Sent Out** | Dispatches (Admin) |
-| 💰 **Payments Due** | Pending dues — who we have to pay |
-| 📦 **Stock** | Inventory at every stage |
-| ⚖️ **Short / Extra Pieces** | Discrepancies to review |
-| 🧭 **Find a Batch** | Traceability |
-| 🏬 **Cloth Sellers** | Vendors (in Names & lists) |
-| 🧮 **Opening Stock**, 📜 **Who Changed What**, 🩺 **App Health** | Admin: opening balances, audit log, system health |
+| 🧾 **Cloth Bought** | cloth coming in (purchases) |
+| ✂️ **Cutting** | cutting cloth into pieces; the code is given here |
+| 📒 **Work Register** | everything after cutting: job workers → their jobs as blocks (allotted, received, defects), Details |
+| 💰 **Payments Due** | who we have to pay — job workers, checkers, packers |
+| 📦 **Stock** | what we have at every stage |
+| 🚚 **Goods Sent Out**, 📊 **Reports** | owner and Admin only |
+| 📋 **Names & lists** | one page: Job Workers, Checkers & Packers, Colors, Sizes, Cloth Sellers |
+| ⋯ **More** | one page: Short / Extra Pieces, Find a Batch, Job Records and Checking Records (history and corrections) — and for the Admin: Users, Offices, Opening Stock, Who Changed What, Backups, App Health |
 
 ## Signing in
 

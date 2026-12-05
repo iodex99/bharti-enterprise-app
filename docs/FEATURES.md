@@ -74,5 +74,6 @@ Status: ✅ done · 🚧 in progress · ⬜ planned
 | One window instead of tabs: Checking & Packing, Pending Dues | ✅ | v4 (ADR-054) |
 | Made for older users: big-button Home, plain names, bigger text & buttons | ✅ | v4 (ADR-055) |
 | Work Register: give out · back · defects · OK · packed in one sheet, green when done | ✅ | v4 (ADR-056) |
+| One short menu; Names & lists and More hub pages | ✅ | v4 (ADR-057) |
 | Checking result pre-fills Passed (all-good = one tap) | ✅ | v4 (ADR-054) |
 | Receiving goods without a photo (the code's photo is shown) | ✅ | v4 (ADR-052) |

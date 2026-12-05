@@ -11,6 +11,7 @@ import CuttingPage from './pages/cutting/CuttingPage';
 import JobsPage from './pages/jobs/JobsPage';
 import CheckingPage from './pages/checking/CheckingPage';
 import RegisterPage from './pages/register/RegisterPage';
+import HubPage from './pages/HubPage';
 import DispatchesPage from './pages/dispatches/DispatchesPage';
 import DuesPage from './pages/dues/DuesPage';
 import LedgerPage from './pages/dues/LedgerPage';
@@ -83,6 +84,8 @@ export default function App() {
         <Route path="purchases" element={<PurchasesPage />} />
         <Route path="cutting" element={<CuttingPage />} />
         <Route path="register" element={<RegisterPage />} />
+        <Route path="lists" element={<HubPage hub="lists" />} />
+        <Route path="more" element={<HubPage hub="more" />} />
         <Route path="jobs" element={<JobsPage />} />
         {/* contractors now live under Pending Dues (performance tab + ledgers) */}
         <Route path="contractors" element={<Navigate to="/dues?tab=contractors" replace />} />

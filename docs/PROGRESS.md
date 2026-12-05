@@ -161,6 +161,8 @@ restart check and watching one real push land (go-live checklist items 3 and 14)
   under Pending Dues; phone bottom bar, 44px targets, status chips, folded filters,
   in-app photo viewer.
 
+**v1.0.43 (2026-12-05, ADR-057):** one short menu; Names & lists and More hub pages.
+
 **v1.0.42 (2026-12-05):** Details on every register block (the checking and packing
 history in one plain list).
 

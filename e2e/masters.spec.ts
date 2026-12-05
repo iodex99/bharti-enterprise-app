@@ -21,7 +21,15 @@ test('admin creates, edits, deactivates a color', async ({ page }) => {
   const name = `E2E-${test.info().project.name}`;
   await signInAdmin(page);
   await openNav(page);
-  await page.getByRole('link', { name: 'Colors' }).click();
+  // the lists sit on one "Names & lists" page
+  await page
+    .getByRole('navigation', { name: 'Main menu' })
+    .getByRole('link', { name: 'Names & lists' })
+    .click();
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: /Colors/ })
+    .click();
   await expect(page.getByRole('heading', { name: 'Colors' })).toBeVisible();
 
   // seeded colors are visible
@@ -68,7 +76,7 @@ test('operator sees masters read-only', async ({ page }) => {
 
   // direct URL: the nav has both a Contractors master AND a Contractors hub
   await page.goto('/masters/contractors');
-  await expect(page.getByRole('heading', { name: 'Contractors' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Job Workers' })).toBeVisible();
   await expect(page.getByText('Meena Stitching Works')).toBeVisible();
   // no mutation controls for non-admin
   await expect(page.getByRole('button', { name: /New contractor/ })).toHaveCount(0);
