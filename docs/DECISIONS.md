@@ -339,6 +339,9 @@ One line per locked decision; expand only when the reasoning is non-obvious.
   packed in the same transaction (bundles kept aside are left alone), so a block is green
   once everything is back and defects have come back fixed. Leftover checked-unpacked
   pieces (older entries) are packed from the block's ⋯.
+  **Then (owner):** tapping a job worker opens ALL their jobs as blocks at once (no cloth
+  step) — "+ Give a new cloth" always first, then newest jobs first, older after; each
+  block carries its cloth's photo, code · colour and job number.
 - **ADR-055** **Made for older, non-technical users** (owner, 2026-12-01: "the users are
   old and don't have a great sense of technology"). Home is a grid of big task buttons in
   the order goods move (Cloth Bought → Cutting → Contractor Work → Checking & Packing →

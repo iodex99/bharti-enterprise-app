@@ -5,6 +5,9 @@ commit messages; this file is the human-curated history.
 
 ## Unreleased
 
+- 2026-12-05 — **Work Register: a job worker opens straight on all their jobs.** No cloth
+  step: "Give a new cloth" is always the first block, then the newest jobs, older ones
+  after; each block shows its cloth photo, code · colour and job number.
 - 2026-12-05 — **Work Register blocks.** After picking the job worker and the cloth, the
   work is shown as calendar-like blocks, one per job: Allotted on top, Received and
   Defects side by side below; the block turns green when everything is back and defects

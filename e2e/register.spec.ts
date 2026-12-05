@@ -13,7 +13,7 @@ async function signIn(page: Page, username: string, password: string) {
  * give out starting from the cloth photo, then Recd + Defect together (the rest is OK by
  * itself), then Packed — until the row turns green. Same screens on laptop and phone.
  */
-test('job workers → cloth → one block per job: allot, receive with defects + pack, rework → complete', async ({
+test('job worker → all their jobs as blocks: give, receive with defects + pack, rework → complete', async ({
   page,
 }) => {
   const mobile = test.info().project.name === 'mobile';
@@ -61,8 +61,9 @@ test('job workers → cloth → one block per job: allot, receive with defects +
   await give.getByRole('button', { name: 'Give 5dz to Meena Stitching Works' }).click();
   await expect(give).toBeHidden();
 
-  // 3. tap the cloth → the job worker's blocks for it (one block per job)
-  await page.getByRole('button', { name: `${code} · ${color} — open` }).click();
+  // 3. the new job is a block among all of Meena's jobs — "Give a new cloth" stays first
+  const blocks = page.locator('section[role="group"], button:has-text("Give a new cloth")');
+  await expect(blocks.first()).toHaveText(/Give a new cloth/);
   const block = page.getByRole('group', { name: new RegExp(`^${code} ${color} `) });
   const shows = (part: string, value: string) =>
     expect(block.getByLabel(`${part} PIPE: ${value}`, { exact: true })).toBeVisible();
@@ -98,8 +99,6 @@ test('job workers → cloth → one block per job: allot, receive with defects +
   await expect(d).toBeHidden();
   await shows('Received', '5dz 6pc');
 
-  // 6. the block is complete (green), and so is the cloth's tile
+  // 6. the block is complete (green)
   await expect(block).toHaveAccessibleName(/ — complete$/);
-  await page.getByRole('button', { name: /all cloths/ }).click();
-  await expect(page.getByRole('button', { name: `${code} · ${color} — complete` })).toBeVisible();
 });

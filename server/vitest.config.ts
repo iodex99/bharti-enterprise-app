@@ -20,5 +20,9 @@ export default defineConfig({
     // not always enough — files failed before running a single test. Setup only; test
     // assertions are unaffected.
     hookTimeout: 60_000,
+    // the same ordinary CPU, busy with ~36 files at once: a 5s test limit sometimes cut a
+    // fast test off while it waited for its turn (update-check, 2026-12-05). Real hangs
+    // still fail.
+    testTimeout: 30_000,
   },
 });

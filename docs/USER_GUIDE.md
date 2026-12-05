@@ -115,16 +115,15 @@ given to a contractor, the entry can be **edited** (the batch number stays the s
 **deleted** (the cloth goes back onto the roll). After that, only the Admin can void it.
 The cut pieces appear in **Inventory → Cut Cloth** under their size-code.
 
-### 3. The Work Register — job worker → cloth → one block per job
-**Work Register** (menu, Home, or **Register** at the bottom of a phone) goes in three
-steps:
+### 3. The Work Register — job worker → all their jobs as blocks
+**Work Register** (menu, Home, or **Register** at the bottom of a phone):
 
 1. **All the job workers' names**, with how many jobs each has open and how much is still
    with them. Tap a name.
-2. **Their cloths** — one photo per cloth given to that job worker (finished ones are green),
-   and **+ Give a new cloth**. Tap a cloth.
-3. **Their work on that cloth, as blocks side by side like a calendar — one block per job.**
-   Each block has three parts:
+2. **All of that job worker's jobs, as blocks side by side like a calendar — one block per
+   job.** **+ Give a new cloth** is always the first block; then the newest jobs, older
+   ones after. Each block shows its cloth (photo, code · colour, job number) and three
+   parts:
 
    ```
    ┌───────────────────────┐
@@ -137,8 +136,7 @@ steps:
    ```
 
    A block turns **green** once everything allotted has come back and every defect has
-   come back fixed. Until then it stays white. **+ Give more of this cloth** is the first
-   block (when there is cut cloth left).
+   come back fixed. Until then it stays white.
 
 **Every entry asks for its date** (today is filled in — change it for an earlier day). The
 dates, names and rates are not shown in the blocks.

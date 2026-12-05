@@ -1,5 +1,6 @@
 import { formatPieces, label as enumLabel } from '@shared';
 import clsx from 'clsx';
+import { ClothPhoto } from './GiveModal';
 import type { SheetBox, SheetLine } from './types';
 
 /**
@@ -123,8 +124,15 @@ export function JobBlock({
         box.done ? 'bg-[#c6efce] text-[#006100]' : 'bg-white text-gray-900',
       )}
     >
-      <div className={clsx('flex items-center justify-between border-b px-2 py-0.5', rule)}>
-        <span className="text-xs">{box.docNo}</span>
+      {/* which cloth: all of a job worker's jobs sit side by side, so each block says it */}
+      <div className={clsx('flex items-center gap-2 border-b p-1.5', rule)}>
+        <ClothPhoto src={box.imagePath} className="h-12 w-12 shrink-0 border border-[#d4d4d4]" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-base font-bold leading-tight">
+            {box.modelCode} · {box.colorName}
+          </p>
+          <p className="text-xs">{box.docNo}</p>
+        </div>
         {more}
       </div>
       {/* 1 — allotment, across the top */}
@@ -173,7 +181,7 @@ export function JobBlock({
   );
 }
 
-/** A job worker's work on one cloth: equal blocks side by side, like a calendar. */
+/** All of a job worker's jobs: equal blocks side by side, like a calendar. */
 export function JobBlocks({
   boxes,
   canWrite,
@@ -185,7 +193,7 @@ export function JobBlocks({
   canWrite: boolean;
   onOpen: (box: SheetBox, line: SheetLine, open: Open) => void;
   more?: (box: SheetBox) => React.ReactNode;
-  /** an extra block at the start — "+ Give more of this cloth" */
+  /** an extra block at the start — "+ Give a new cloth" */
   first?: React.ReactNode;
 }) {
   return (

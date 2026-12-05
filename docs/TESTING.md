@@ -33,6 +33,8 @@ Playwright browsers: `npx playwright install chromium` once per machine.
 - Suite setup (fresh DB + password hashes) may take up to 60s (`hookTimeout` in
   server/vitest.config.ts): with ~35 files starting at once on an ordinary CPU, the 10s
   default made whole files fail before running a test. Assertions are unaffected.
+- Each test may take up to 30s (`testTimeout`): a fast test waiting its turn on a busy CPU
+  was sometimes cut off at the 5s default.
 
 - Integration suites must never share a DB file; each creates its own temp dir.
 - Every module phase adds: happy path, RBAC denials, validation rejections, and its
@@ -75,7 +77,7 @@ a repeated save refused, defect reason required, missing off the pay, defects ca
 what is unchecked, excess asks why, packing turns the row green, reconciliation green.
 Checker rate typed on an entry lands on the hand-over; a different packer at their own
 rate; the line carries checker/packer names and last rates. The e2e journey taps the job
-worker, gives a new cloth from its photo, opens that job's grid, receives with defects,
+worker (all their jobs as blocks, Give a new cloth first), gives a new cloth from its photo, receives with defects,
 receives the rest with All (checked AND packed in the same save), and sees the block and
 its cloth tile complete. Server: receive with `packStaffId` packs the good pieces by that
 packer at their rate; the block stays open until the defects come back fixed.

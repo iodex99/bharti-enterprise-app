@@ -7,7 +7,7 @@ import { api } from '../../api/client';
 import { useMasterOptions } from '../../api/masters';
 import { useAuth } from '../../lib/auth';
 import { Spinner } from '../../components/ui';
-import { ClothPhoto, CloseJobModal, GiveModal } from './GiveModal';
+import { CloseJobModal, GiveModal } from './GiveModal';
 import {
   GivenWindow,
   PackWindow,
@@ -44,14 +44,11 @@ const TD = 'border-b border-r border-[#d4d4d4] px-2 py-1';
 const BACK =
   'mb-3 inline-flex min-h-[40px] items-center border border-[#bfbfbf] bg-[#f2f2f2] px-3 text-base text-gray-900 hover:bg-gray-200';
 
-/** A cloth = a code + colour; its key in the link. */
-const clothKey = (b: { modelId: number; colorId: number }) => `${b.modelId}-${b.colorId}`;
-
 /**
- * Work Register (owner, 2026-12-05): 1) all the job workers' names → 2) pick the cloth
- * (the photos of the cloths given to that worker, or give a new cloth) → 3) that worker's
- * work on that cloth as calendar-like BLOCKS, one block per job: Allotted on top, Received
- * and Defects side by side below; a block turns green once the job is complete.
+ * Work Register (owner, 2026-12-05): 1) all the job workers' names → 2) tap one: ALL their
+ * jobs as calendar-like BLOCKS, one per job — "Give a new cloth" first, then the newest
+ * jobs, older ones after. A block: the cloth (photo, code · colour), Allotted on top,
+ * Received and Defects side by side below; it turns green once the job is complete.
  */
 export default function RegisterPage() {
   const { user } = useAuth();
@@ -59,7 +56,6 @@ export default function RegisterPage() {
   const isAdmin = user?.role === 'admin';
   const [params, setParams] = useSearchParams();
   const worker = params.get('worker') ?? '';
-  const cloth = params.get('cloth') ?? '';
   const [defaultStaff, setDefaultStaff] = useState<number | null>(
     () => Number(remembered(STAFF_KEY)) || null,
   );
@@ -103,10 +99,9 @@ export default function RegisterPage() {
     boxes.filter((b) => (w === OPENING ? b.contractorId == null : String(b.contractorId) === w));
   const workerName = workers.find((w) => w.id === worker)?.name ?? '';
 
-  const go = (next: { worker?: string; cloth?: string }) => {
+  const go = (next: { worker?: string }) => {
     const p = new URLSearchParams();
     if (next.worker) p.set('worker', next.worker);
-    if (next.cloth) p.set('cloth', next.cloth);
     setParams(p);
   };
   const staffFor = (b: SheetBox): number | null => {
@@ -117,7 +112,6 @@ export default function RegisterPage() {
     setDefaultStaff(id);
     remember(STAFF_KEY, String(id));
   };
-  const readyFor = (key: string) => data?.ready.find((g) => clothKey(g) === key) ?? null;
 
   const windows = (
     <>
@@ -215,87 +209,14 @@ export default function RegisterPage() {
     );
   }
 
-  // the worker's cloths: one per code + colour, open ones first
-  const mine = boxesOf(worker);
-  const cloths = [...new Map(mine.map((b) => [clothKey(b), b])).values()]
-    .map((b) => {
-      const jobs = mine.filter((x) => clothKey(x) === clothKey(b));
-      return { key: clothKey(b), box: b, jobs, done: jobs.every((j) => j.done) };
-    })
-    .sort((a, b) => Number(a.done) - Number(b.done));
-  const chosen = cloths.find((c) => c.key === cloth) ?? null;
-
-  // ---- 2) pick the cloth -------------------------------------------------------------
-  if (!chosen) {
-    return (
-      <div className="p-3 sm:p-6">
-        <button type="button" className={BACK} onClick={() => go({})}>
-          ← All job workers
-        </button>
-        <h1 className="mb-1 text-xl font-bold text-gray-900">{workerName}</h1>
-        <p className="mb-3 text-base text-gray-700">Tap the cloth.</p>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5">
-          {canWrite && worker !== OPENING && (
-            <button
-              type="button"
-              onClick={() => setGiving({ preset: null })}
-              className="flex aspect-square flex-col items-center justify-center border-2 border-dashed border-[#217346] bg-white text-base font-semibold text-gray-900 hover:bg-[#e2efda]"
-            >
-              <span className="text-3xl leading-none">+</span>
-              Give a new cloth
-            </button>
-          )}
-          {cloths.map((c) => (
-            <button
-              key={c.key}
-              type="button"
-              onClick={() => go({ worker, cloth: c.key })}
-              aria-label={`${c.box.modelCode} · ${c.box.colorName} — ${c.done ? 'complete' : 'open'}`}
-              className={clsx(
-                'flex flex-col border-2 text-left',
-                c.done
-                  ? 'border-[#006100] bg-[#c6efce]'
-                  : 'border-[#bfbfbf] bg-white hover:border-[#217346]',
-              )}
-            >
-              <ClothPhoto src={c.box.imagePath} className="aspect-square w-full" />
-              <span className="px-2 pt-1 text-base font-semibold text-gray-900">
-                {c.box.modelCode} · {c.box.colorName}
-              </span>
-              <span
-                className={clsx('px-2 pb-1 text-sm', c.done ? 'text-[#006100]' : 'text-gray-700')}
-              >
-                {c.done
-                  ? 'Complete'
-                  : `${c.jobs.filter((j) => !j.done).length} open of ${c.jobs.length}`}
-              </span>
-            </button>
-          ))}
-        </div>
-        {cloths.length === 0 && (!canWrite || worker === OPENING) && (
-          <p className="text-base text-gray-700">Nothing given to {workerName} yet.</p>
-        )}
-        {windows}
-      </div>
-    );
-  }
-
-  // ---- 3) the worker's work on that cloth: one block per job ---------------------------
-  const ready = readyFor(chosen.key);
+  // ---- 2) all of that job worker's jobs, as blocks: "Give a new cloth" first, then the
+  //         newest jobs, older ones after (the sheet lists them newest first) -------------
   return (
     <div className="p-3 sm:p-6">
-      <button type="button" className={BACK} onClick={() => go({ worker })}>
-        ← {workerName} — all cloths
+      <button type="button" className={BACK} onClick={() => go({})}>
+        ← All job workers
       </button>
-      <div className="mb-3 flex items-center gap-3">
-        <ClothPhoto src={chosen.box.imagePath} className="h-16 w-16 border border-[#d4d4d4]" />
-        <div className="min-w-0">
-          <h1 className="text-xl font-bold text-gray-900">
-            {chosen.box.modelCode} · {chosen.box.colorName}
-          </h1>
-          <p className="text-base text-gray-700">{workerName}</p>
-        </div>
-      </div>
+      <h1 className="mb-1 text-xl font-bold text-gray-900">{workerName}</h1>
       {canWrite && (
         <p className="mb-2 text-sm text-gray-600">
           Tap a number to enter it. A block turns green when everything is back and the defects have
@@ -303,7 +224,7 @@ export default function RegisterPage() {
         </p>
       )}
       <JobBlocks
-        boxes={chosen.jobs}
+        boxes={boxesOf(worker)}
         canWrite={canWrite}
         onOpen={(box, line, what) => setOpen({ box, line, what })}
         more={(box) => (
@@ -320,18 +241,21 @@ export default function RegisterPage() {
           />
         )}
         first={
-          canWrite && worker !== OPENING && ready ? (
+          canWrite && worker !== OPENING ? (
             <button
               type="button"
-              onClick={() => setGiving({ preset: ready })}
-              className="flex min-h-[10rem] flex-col items-center justify-center border-2 border-dashed border-[#217346] bg-white text-base font-semibold text-gray-900 hover:bg-[#e2efda]"
+              onClick={() => setGiving({ preset: null })}
+              className="flex min-h-[4.5rem] flex-col items-center justify-center border-2 border-dashed border-[#217346] bg-white text-base font-semibold text-gray-900 hover:bg-[#e2efda] sm:min-h-[12rem]"
             >
               <span className="text-3xl leading-none">+</span>
-              Give more of this cloth
+              Give a new cloth
             </button>
           ) : undefined
         }
       />
+      {boxesOf(worker).length === 0 && (!canWrite || worker === OPENING) && (
+        <p className="text-base text-gray-700">Nothing given to {workerName} yet.</p>
+      )}
       {windows}
     </div>
   );
