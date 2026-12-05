@@ -531,3 +531,28 @@ export const sheetLineSchema = z
     path: ['givenPcs'],
   });
 export type SheetLineInput = z.infer<typeof sheetLineSchema>;
+
+/**
+ * Receive (revised register, 2026-12-05): goods back from the job worker AND their
+ * checking in one save — how many came back now, how many of them (or of anything
+ * received earlier and not yet checked) are defective and why; the rest is OK.
+ * `baseBackPcs` = the Received total the screen showed, so a repeat saves nothing.
+ */
+export const sheetReceiveSchema = z
+  .object({
+    date: businessDate,
+    source: sheetSource,
+    baseBackPcs: z.number().int().min(0).max(10_000_000),
+    receivedPcs: z.number().int().min(0).max(10_000_000),
+    defectPcs: z.number().int().min(0).max(10_000_000).default(0),
+    reason: z.enum(CHECK_REJECTION_REASONS).nullish(),
+    /** who checked — pre-filled with whoever checked this job last */
+    staffId: id,
+    /** only when more comes back than the job worker had */
+    excessReason: z.enum(JOB_DISCREPANCY_REASONS).nullish(),
+  })
+  .refine((r) => r.defectPcs === 0 || r.reason != null, {
+    message: 'Pick what was wrong with the defective pieces',
+    path: ['reason'],
+  });
+export type SheetReceiveInput = z.infer<typeof sheetReceiveSchema>;

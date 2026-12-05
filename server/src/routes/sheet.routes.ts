@@ -1,11 +1,18 @@
 import { Router, type Response } from 'express';
-import { sheetBackSchema, sheetCheckSchema, sheetLineSchema, sheetPackSchema } from '@shared';
+import {
+  sheetBackSchema,
+  sheetCheckSchema,
+  sheetLineSchema,
+  sheetPackSchema,
+  sheetReceiveSchema,
+} from '@shared';
 import { getDb } from '../db/connection';
 import { requireAuth, requireRole } from '../middleware/auth';
 import { officeOf } from '../middleware/office';
 import { validateBody } from '../middleware/validate';
 import {
   readyToGive,
+  receive,
   setBack,
   setChecked,
   setLine,
@@ -66,6 +73,13 @@ export function sheetRoutes(): Router {
     validateBody(sheetLineSchema),
     (req, res) =>
       answer(res, setLine(getDb(), officeOf(req), req.body, req.user!.id, req.ip ?? null)),
+  );
+  router.post(
+    '/receive',
+    requireRole('admin', 'operator'),
+    validateBody(sheetReceiveSchema),
+    (req, res) =>
+      answer(res, receive(getDb(), officeOf(req), req.body, req.user!.id, req.ip ?? null)),
   );
   return router;
 }

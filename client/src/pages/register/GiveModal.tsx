@@ -1,56 +1,74 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { JOB_DISCREPANCY_REASONS, formatPieces, label as enumLabel } from '@shared';
+import { JOB_DISCREPANCY_REASONS, formatPieces, label as enumLabel, todayIST } from '@shared';
 import { ApiError, api } from '../../api/client';
 import { useMasterOptions } from '../../api/masters';
 import { DzPcInput, MoneyInput } from '../../components/inputs';
-import {
-  Button,
-  ErrorText,
-  Field,
-  Modal,
-  PhotoThumb,
-  Select,
-  TextInput,
-} from '../../components/ui';
+import { Button, ErrorText, Field, Modal, Select, TextInput } from '../../components/ui';
+import { SHEET_KEYS } from './save';
 import type { ReadyGroup, SheetBox } from './types';
 
 const invalidateAll = (queryClient: ReturnType<typeof useQueryClient>) => {
-  for (const key of ['sheet', 'jobs', 'stock', 'dashboard', 'contractors']) {
-    void queryClient.invalidateQueries({ queryKey: [key] });
-  }
+  for (const key of SHEET_KEYS) void queryClient.invalidateQueries({ queryKey: [key] });
 };
 
+const CTRL = 'min-h-[44px] w-full border border-[#bfbfbf] bg-white px-2 text-base';
+
+type Row = { sizeId: number | null; qty: number | null };
+
+/** The cloth's purchase photo, or "No photo" when there is none (or the file is missing). */
+function ClothPhoto({ src, className }: { src: string | null; className: string }) {
+  const [broken, setBroken] = useState(false);
+  if (!src || broken) {
+    return (
+      <span
+        className={`${className} flex items-center justify-center bg-[#f2f2f2] text-sm text-gray-500`}
+      >
+        No photo
+      </span>
+    );
+  }
+  return (
+    <img src={src} alt="" className={`${className} object-cover`} onError={() => setBroken(true)} />
+  );
+}
+
 /**
- * Give cut pieces of ONE code + color to a contractor — a new box on the register.
- * Everything that can be known is filled in: the sizes and how many are cut, the
- * contractor's usual rate, the register's date. "All" gives every cut piece of a size.
+ * Give out to ONE job worker (owner's note): first pick WHICH CLOTH from the photos taken
+ * at purchase, then size (dropdown) + qty rows, the allotment date and the rate. The
+ * date is asked here and then kept out of the sheet.
  */
 export function GiveModal({
-  group,
-  contractorId: fixedContractor,
-  date,
+  ready,
+  contractorId,
+  contractorName,
   onClose,
 }: {
-  group: ReadyGroup;
-  /** "Give more" from an existing box: the contractor is already known */
-  contractorId?: number | null;
-  date: string;
+  ready: ReadyGroup[];
+  contractorId: number;
+  contractorName: string;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
   const { data: contractors } = useMasterOptions('contractors');
-  const [contractorId, setContractorId] = useState<number | null>(fixedContractor ?? null);
+  const [group, setGroup] = useState<ReadyGroup | null>(null);
+  const [date, setDate] = useState(todayIST());
+  const [rows, setRows] = useState<Row[]>([{ sizeId: null, qty: null }]);
   const [rate, setRate] = useState<number | null>(null);
-  const [qty, setQty] = useState<Record<number, number | null>>({});
-  // DzPcInput keeps its own text; bumping the key refills it after "All"
-  const [rev, setRev] = useState(0);
   const [error, setError] = useState('');
 
-  const contractor = contractors?.find((c) => c.id === contractorId);
-  const usualRate = (contractor?.defaultRatePaisePerDozen as number | undefined) ?? null;
+  const usualRate =
+    (contractors?.find((c) => c.id === contractorId)?.defaultRatePaisePerDozen as
+      number | undefined) ?? null;
   const effectiveRate = rate ?? usualRate;
-  const total = group.sizes.reduce((s, x) => s + (qty[x.sizeId] ?? 0), 0);
+  const filled = rows.filter((r) => r.sizeId && r.qty);
+  const total = filled.reduce((s, r) => s + (r.qty ?? 0), 0);
+
+  const pick = (g: ReadyGroup) => {
+    setGroup(g);
+    // one size cut → it is already chosen
+    setRows([{ sizeId: g.sizes.length === 1 ? g.sizes[0]!.sizeId : null, qty: null }]);
+  };
 
   const save = useMutation({
     mutationFn: () =>
@@ -58,16 +76,14 @@ export function GiveModal({
         issueDate: date,
         contractorId,
         notes: '',
-        lines: group.sizes
-          .filter((s) => (qty[s.sizeId] ?? 0) > 0)
-          .map((s) => ({
-            modelId: group.modelId,
-            colorId: group.colorId,
-            sizeId: s.sizeId,
-            qtyIssuedPcs: qty[s.sizeId],
-            unitEntered: 'dozens',
-            ratePaisePerDozen: effectiveRate ?? 0,
-          })),
+        lines: filled.map((r) => ({
+          modelId: group!.modelId,
+          colorId: group!.colorId,
+          sizeId: r.sizeId,
+          qtyIssuedPcs: r.qty,
+          unitEntered: 'dozens',
+          ratePaisePerDozen: effectiveRate ?? 0,
+        })),
       }),
     onSuccess: () => {
       invalidateAll(queryClient);
@@ -78,86 +94,163 @@ export function GiveModal({
 
   const submit = () => {
     setError('');
-    if (!contractorId) return setError('Pick the contractor.');
-    if (total <= 0) return setError('Type how many of at least one size.');
-    for (const s of group.sizes) {
-      if ((qty[s.sizeId] ?? 0) > s.availablePcs) {
-        return setError(`Only ${formatPieces(s.availablePcs)} of ${s.sizeCode} is cut.`);
+    if (!group) return setError('Pick the cloth first.');
+    if (filled.length === 0) return setError('Pick a size and type the qty.');
+    const seen = new Set<number>();
+    for (const r of filled) {
+      const size = group.sizes.find((s) => s.sizeId === r.sizeId)!;
+      if (seen.has(size.sizeId)) return setError(`${size.sizeCode} is in the list twice.`);
+      seen.add(size.sizeId);
+      if ((r.qty ?? 0) > size.availablePcs) {
+        return setError(`Only ${formatPieces(size.availablePcs)} of ${size.sizeCode} is cut.`);
       }
     }
     save.mutate();
   };
 
+  // step 1 — which cloth? (the photos taken when the cloth was bought)
+  if (!group) {
+    return (
+      <Modal title={`Give out to ${contractorName} — which cloth?`} open onClose={onClose} wide>
+        {ready.length === 0 ? (
+          <p className="text-base text-gray-800">
+            Nothing is cut and waiting. Cut some cloth first (Cutting).
+          </p>
+        ) : (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {ready.map((g) => (
+              <button
+                key={`${g.modelId}|${g.colorId}`}
+                type="button"
+                onClick={() => pick(g)}
+                aria-label={`${g.modelCode} · ${g.colorName} — ${g.sizes.map((s) => `${s.sizeCode} ${formatPieces(s.availablePcs)}`).join(', ')}`}
+                className="flex flex-col border border-[#bfbfbf] bg-white text-left hover:border-[#217346]"
+              >
+                <ClothPhoto src={g.imagePath} className="aspect-square w-full" />
+                <span className="px-2 pt-1 text-base font-semibold text-gray-900">
+                  {g.modelCode} · {g.colorName}
+                </span>
+                <span className="px-2 pb-1 text-sm text-gray-700">
+                  {g.sizes.map((s) => `${s.sizeCode} ${formatPieces(s.availablePcs)}`).join(', ')}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </Modal>
+    );
+  }
+
+  // step 2 — sizes and quantities
   return (
-    <Modal title={`Give out — ${group.modelCode} ${group.colorName}`} open onClose={onClose}>
+    <Modal title={`Give out to ${contractorName}`} open onClose={onClose}>
       <form
-        className="space-y-4"
+        className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
           submit();
         }}
       >
-        <div className="flex items-center gap-3">
-          <PhotoThumb
-            src={group.imagePath}
-            title={`${group.modelCode} ${group.colorName}`}
-            size={56}
-          />
-          <p className="text-lg font-bold text-gray-900">
+        <div className="flex items-center gap-3 border border-[#d4d4d4] p-2">
+          <ClothPhoto src={group.imagePath} className="h-14 w-14 border border-[#d4d4d4]" />
+          <span className="text-base font-semibold text-gray-900">
             {group.modelCode} · {group.colorName}
-          </p>
-        </div>
-        <Field label="Contractor">
-          <Select
-            value={contractorId ?? ''}
-            disabled={fixedContractor != null}
-            onChange={(e) => {
-              setContractorId(Number(e.target.value) || null);
-              setRate(null);
-            }}
+          </span>
+          <button
+            type="button"
+            className="ml-auto border border-[#bfbfbf] bg-[#f2f2f2] px-2 py-1 text-sm"
+            onClick={() => setGroup(null)}
           >
-            <option value="">— pick the contractor —</option>
-            {(contractors ?? []).map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name as string}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-base font-semibold text-gray-800">How many of each size?</p>
-            <button
-              type="button"
-              className="min-h-[40px] border border-[#bfbfbf] bg-[#f2f2f2] px-3 text-base text-gray-900"
-              onClick={() => {
-                setQty(Object.fromEntries(group.sizes.map((s) => [s.sizeId, s.availablePcs])));
-                setRev((r) => r + 1);
-              }}
-            >
-              Give all
-            </button>
-          </div>
-          {group.sizes.map((s) => (
-            <div key={s.sizeId} className="border border-[#d4d4d4] p-2">
-              <div className="mb-2 flex items-baseline justify-between gap-2">
-                <span className="text-base font-semibold text-gray-900">{s.sizeCode}</span>
-                <span className="text-sm text-gray-600">{formatPieces(s.availablePcs)} cut</span>
-              </div>
-              <DzPcInput
-                key={`${s.sizeId}-${rev}`}
-                pieces={qty[s.sizeId] ?? null}
-                onChange={(p) => setQty((q) => ({ ...q, [s.sizeId]: p }))}
-              />
-            </div>
-          ))}
+            Change cloth
+          </button>
         </div>
+        <label className="block">
+          <span className="mb-1 block text-base font-semibold text-gray-900">Allotment date</span>
+          <input
+            type="date"
+            value={date}
+            max={todayIST()}
+            onChange={(e) => setDate(e.target.value || todayIST())}
+            className={CTRL}
+          />
+        </label>
+        <table className="w-full border-collapse text-base">
+          <thead>
+            <tr>
+              <th className="w-[45%] border border-[#d4d4d4] bg-[#f2f2f2] px-2 py-1 text-left font-semibold">
+                Size
+              </th>
+              <th className="border border-[#d4d4d4] bg-[#f2f2f2] px-2 py-1 text-left font-semibold">
+                Qty
+              </th>
+              <th className="w-10 border border-[#d4d4d4] bg-[#f2f2f2]">
+                <span className="sr-only">Remove</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, i) => (
+              <tr key={i}>
+                <td className="border border-[#d4d4d4] p-1 align-top">
+                  <select
+                    aria-label={`Size ${i + 1}`}
+                    value={row.sizeId ?? ''}
+                    onChange={(e) => {
+                      const next = [...rows];
+                      next[i] = { ...row, sizeId: Number(e.target.value) || null };
+                      setRows(next);
+                    }}
+                    className={CTRL}
+                  >
+                    <option value="">— size —</option>
+                    {group.sizes.map((s) => (
+                      <option key={s.sizeId} value={s.sizeId}>
+                        {s.sizeCode} ({formatPieces(s.availablePcs)} cut)
+                      </option>
+                    ))}
+                  </select>
+                </td>
+                <td className="border border-[#d4d4d4] p-1" aria-label={`Qty ${i + 1}`}>
+                  <DzPcInput
+                    pieces={row.qty}
+                    onChange={(p) => {
+                      const next = [...rows];
+                      next[i] = { ...row, qty: p };
+                      setRows(next);
+                    }}
+                  />
+                </td>
+                <td className="border border-[#d4d4d4] text-center">
+                  {rows.length > 1 && (
+                    <button
+                      type="button"
+                      aria-label={`Remove row ${i + 1}`}
+                      className="px-2 text-base text-gray-700"
+                      onClick={() => setRows(rows.filter((_, j) => j !== i))}
+                    >
+                      ✕
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {rows.length < group.sizes.length && (
+          <button
+            type="button"
+            className="border border-[#bfbfbf] bg-[#f2f2f2] px-3 py-1 text-base"
+            onClick={() => setRows([...rows, { sizeId: null, qty: null }])}
+          >
+            + Another size
+          </button>
+        )}
         <Field
           label="Rate per dozen"
-          hint={usualRate != null ? `Usual rate for this contractor is filled in` : undefined}
+          hint={usualRate != null ? 'The usual rate for this job worker is filled in' : undefined}
         >
           <MoneyInput
-            key={`rate-${contractorId}-${usualRate}`}
+            key={`rate-${usualRate}`}
             paise={effectiveRate}
             onChange={setRate}
             placeholder="e.g. 40"
@@ -168,7 +261,7 @@ export function GiveModal({
           {save.isPending
             ? 'Saving…'
             : total > 0
-              ? `Give ${formatPieces(total)}${contractor ? ` to ${contractor.name as string}` : ''}`
+              ? `Give ${formatPieces(total)} to ${contractorName}`
               : 'Give out'}
         </Button>
       </form>
@@ -176,7 +269,7 @@ export function GiveModal({
   );
 }
 
-/** Admin: the contractor lost the rest — write it off and close the box. */
+/** Admin: the contractor lost the rest — write it off and close the job. */
 export function CloseJobModal({ box, onClose }: { box: SheetBox; onClose: () => void }) {
   const queryClient = useQueryClient();
   const [reason, setReason] = useState<string>('missing_pieces');
@@ -193,14 +286,14 @@ export function CloseJobModal({ box, onClose }: { box: SheetBox; onClose: () => 
   return (
     <Modal title={`Close — ${box.modelCode} ${box.colorName}`} open onClose={onClose}>
       <form
-        className="space-y-4"
+        className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
           if (note.trim().length < 3) return setError('Write a few words about what happened.');
           close.mutate();
         }}
       >
-        <p className="rounded-xl bg-red-50 px-3 py-2 text-base text-red-800">
+        <p className="border border-red-300 bg-red-50 px-2 py-1 text-base text-red-800">
           {formatPieces(box.withContractorPcs)} is still with {box.contractorName}. Closing writes
           it off as lost — nothing more can come back on this job.
         </p>

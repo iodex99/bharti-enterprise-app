@@ -5,6 +5,12 @@ commit messages; this file is the human-curated history.
 
 ## Unreleased
 
+- 2026-12-05 — **Work Register by job worker (owner's note).** Pick the job worker at
+  the top and see only their sheet: Qty · Recd · Defect · Packed per size, plain Excel,
+  green when done. Give out starts from the cloth's purchase photo, then size dropdown +
+  qty and the allotment date (kept out of the sheet). Recd and Defect are entered
+  together with the receive date; the rest counts as OK by itself. Packed has its own
+  small window with a date. New `POST /api/sheet/receive`. ADR-056 (revised).
 - 2026-12-03 — **The Work Register now looks like plain Excel.** One sheet on laptop and
   phone: gridlines, a grey header, a row per size, the row turns light green (Excel's
   "Good" style) when done. Laptop: type the new total, Enter; "Fill in all" in the bar

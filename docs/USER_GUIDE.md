@@ -115,54 +115,41 @@ given to a contractor, the entry can be **edited** (the batch number stays the s
 **deleted** (the cloth goes back onto the roll). After that, only the Admin can void it.
 The cut pieces appear in **Inventory → Cut Cloth** under their size-code.
 
-### 3. The Work Register — everything after cutting, in one sheet
-**Work Register** (menu, Home, or **Register** at the bottom of a phone) is a plain
-spreadsheet, like Excel: grey gridlines, a header row, and **one row per size of each job**
-given to a contractor (contractor + code + colour + size). The columns:
+### 3. The Work Register — job worker by job worker
+**Work Register** (menu, Home, or **Register** at the bottom of a phone) works one job
+worker at a time, like a page of the paper register:
 
-| Rate/dz | Given | Back | Defects | OK | Packed | At contractor | To check | To pack | Checked by |
-|---|---|---|---|---|---|---|---|---|---|
-| contractor's rate | given to the contractor | stitched pieces back | found wrong by the checker | passed checking | packed | still with the contractor | back, not checked yet | checked, not packed yet | who checked / packs |
+1. **Pick the job worker** in the dropdown at the top (it shows how many of their jobs are
+   pending). **Show** picks Pending, Done or All.
+2. Their sheet is a plain table, a row per size: **Photo · Code · Colour · Size · Qty ·
+   Recd · Defect · Packed · Still open**. A row turns **green** when everything given has
+   come back and been packed.
 
-When nothing is left at the contractor, to check or to pack, **the row turns green**. The
-**Show** box at the top picks **Pending** (rows still open), **Done** or **All**; **Find**
-searches contractor, code or colour. Finished rows drop off about 45 days after their last
-entry — they stay in the records for good.
+**Giving out:** **Give out to <name>** → first **tap the photo of the cloth** (the photos
+taken when the cloth was bought; only cloth that is cut and waiting is shown) → the
+**allotment date** (today is filled in) → rows of **Size** (dropdown) and **Qty** (+
+**Another size** for more) → the rate (their usual rate is filled in) → **Give**. The
+allotment date is not shown in the sheet; tap the **Qty** number to see it (and to
+change the qty — only until anything comes back — or the rate).
 
-**Giving goods out:** **Cut — ready to give out** (a small table at the top; on a phone tap
-it to open) lists cut goods by code and colour. **Give to a contractor** → pick the
-contractor (their usual rate is filled in) → **Give all** or type how many of each size →
-save; new rows appear. To give more of the same later: **⋯** at the start of the job's rows
-→ **Give more**.
+**Receiving (Recd and Defect together):** tap the **Recd** (or **Defect**) number → the
+**receive date** (today), **Received now** (**All** fills in everything still at the job
+worker), **Defective (of these)** and *what was wrong* (stitching, elastic, colour,
+damaged, missing, other), **Checked by** (filled in) → **Save**. The rest counts as
+**OK (passed)** by itself — the window shows how many. Defective pieces go back to the
+same job worker to fix and are not paid until they come back fixed (the row shows them
+under *Still open* again); **missing** pieces are cut from the job worker's pay. If more
+comes back than the job worker had, the app asks why before saving.
 
-**On a laptop:** click a cell and type the **new total**: `10` = 10 dozen, `10-6` = 10 dozen
-6 pieces, `0-8` = 8 pieces. **Enter** saves and moves down, **Esc** cancels, arrow keys
-move. The bar above the sheet shows the selected cell; **Fill in all** there (or the **+**
-key) adds everything that is waiting. Clicking a cell never saves anything by itself.
+**Packing:** tap the **Packed** number → packing date, **Packed now** (**All** fills it
+in), **Packed by** → **Save**.
 
-**On a phone:** the same sheet — slide it sideways; the first column stays put. **Tap a
-cell**: a small window shows what it is now, what is waiting, and the **New total**, with a
-number pad (digits are dozens, **+ pc** adds loose pieces). **All** fills in everything
-waiting. Then **Save**.
+**⋯** at the start of a job's rows: **Cloth came back without stitching**, **Full
+details / correct a mistake** (the job's record, where corrections live), and — Admin —
+**Job worker lost the rest — close this job**.
 
-**What each number does:**
-- **Back** — if more comes back than the contractor had, the app asks why first. Cloth that
-  came back *without* stitching: **⋯ → Cloth came back without stitching**.
-- **Defects** — always asks *what was wrong* (stitching, elastic, colour, damaged, missing,
-  other). Defective pieces **go back to the same contractor to fix** and are not paid until
-  they come back fixed (the row shows them under *At contractor* again); **missing** pieces
-  are cut from the contractor's pay.
-- **Checked by** is filled in with whoever checked that job last; their pay per dozen is
-  worked out as before. The packer is the same person unless changed.
-- **Given** can be changed until anything comes back; the **rate** any time.
-- Numbers only go **up** in the register. To correct a mistake the Admin uses **⋯ → Full
-  details** (the job's record), where corrections and voids live.
-
-**The date:** every entry gets the date shown at the top (today). To write up an earlier
-day, change it there — it says **not today** in red so nobody backdates by accident.
-
-The older detailed screens are still there under **Look up → Job Records** and **Checking
-Records** (history, corrections, bundles kept aside, pieces lost while packing).
+Numbers only go up here; saving the same thing twice by accident is refused. The older
+detailed screens are still there under **Look up → Job Records** and **Checking Records**.
 
 ### 3a. Job Records (the detail behind the register)
 **Production → Job Work → + Issue goods.** Pick the contractor; add lines by **code,

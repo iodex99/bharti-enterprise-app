@@ -8,27 +8,23 @@ export function boxTitle(box: SheetBox): string {
 }
 
 const ITEM =
-  'flex min-h-[48px] w-full items-center border border-[#d4d4d4] bg-white px-3 text-left text-base text-gray-900 hover:bg-[#f2f2f2] disabled:text-gray-400';
+  'flex min-h-[48px] w-full items-center border border-[#d4d4d4] bg-white px-3 text-left text-base text-gray-900 hover:bg-[#f2f2f2]';
 
 /**
- * "⋯" at the start of a job's rows: the rarer actions, as a plain list — give more of
- * the same, cloth returned unstitched, the full record (corrections), and closing a job
- * whose goods are lost.
+ * "⋯" at the start of a job's rows: the rarer actions, as a plain list — cloth returned
+ * unstitched, the full record (dates, corrections), and closing a job whose goods are
+ * lost (Admin).
  */
 export function BoxMore({
   box,
   isAdmin,
   canWrite,
-  hasCutStock,
-  onGiveMore,
   onUnstitched,
   onCloseJob,
 }: {
   box: SheetBox;
   isAdmin: boolean;
   canWrite: boolean;
-  hasCutStock: boolean;
-  onGiveMore: () => void;
   onUnstitched: () => void;
   onCloseJob: () => void;
 }) {
@@ -37,7 +33,6 @@ export function BoxMore({
     setOpen(false);
     fn();
   };
-  const who = box.contractorName ?? 'Opening stock';
   return (
     <>
       <button
@@ -50,23 +45,11 @@ export function BoxMore({
       </button>
       {open && (
         <Modal
-          title={`${box.modelCode} ${box.colorName} — ${who}`}
+          title={`${box.modelCode} ${box.colorName} — ${box.contractorName ?? 'Opening stock'}`}
           open
           onClose={() => setOpen(false)}
         >
           <div className="space-y-1">
-            {canWrite && box.jobCardId != null && (
-              <button
-                type="button"
-                className={ITEM}
-                onClick={act(onGiveMore)}
-                disabled={!hasCutStock}
-              >
-                {hasCutStock
-                  ? `Give more ${box.modelCode} ${box.colorName} to ${who}`
-                  : `No cut ${box.modelCode} ${box.colorName} left to give`}
-              </button>
-            )}
             {canWrite && box.jobCardId != null && box.withContractorPcs > 0 && !box.closed && (
               <button type="button" className={ITEM} onClick={act(onUnstitched)}>
                 Cloth came back without stitching
@@ -80,7 +63,7 @@ export function BoxMore({
             </Link>
             {isAdmin && box.jobCardId != null && box.withContractorPcs > 0 && !box.closed && (
               <button type="button" className={`${ITEM} text-red-700`} onClick={act(onCloseJob)}>
-                Contractor lost the rest — close this job
+                Job worker lost the rest — close this job
               </button>
             )}
           </div>

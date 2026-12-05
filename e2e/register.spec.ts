@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 async function signIn(page: Page, username: string, password: string) {
   await page.goto('/login');
@@ -9,12 +9,13 @@ async function signIn(page: Page, username: string, password: string) {
 }
 
 /**
- * Work Register (ADR-056), end to end in the browser: cut goods are given out from the
- * register, then Back · Defects (rework) · OK · Packed are filled in — by typing totals
- * into the spreadsheet on a laptop, by tapping a cell and using the number pad on a
- * phone — until the row turns green.
+ * Work Register (ADR-056, revised 2026-12-05 to the owner's note): pick the job worker,
+ * give out starting from the cloth photo, then Recd + Defect together (the rest is OK by
+ * itself), then Packed — until the row turns green. Same screens on laptop and phone.
  */
-test('give out → back → defect & rework → OK → packed → the row turns green', async ({ page }) => {
+test('job worker sheet: give out from the photo → receive with defects → rework → packed → green', async ({
+  page,
+}) => {
   const mobile = test.info().project.name === 'mobile';
   const color = mobile ? 'Navy Blue' : 'Maroon';
   const code = mobile ? 'REG-M' : 'REG-D';
@@ -45,108 +46,69 @@ test('give out → back → defect & rework → OK → packed → the row turns 
   await page.getByRole('button', { name: 'Record cutting' }).click();
   await expect(page.getByRole('cell', { name: /CUT-\d+/ }).first()).toBeVisible();
 
-  // 1. the register offers the cut goods; give all of them to Meena
+  // 1. pick the job worker
   await page.goto('/register');
-  if (mobile) await page.getByText(/Cut — ready to give out/).click(); // folded on a phone
-  const ready = page.getByRole('row', { name: `${code} · ${color} — cut and ready` });
-  await ready.getByRole('button', { name: 'Give to a contractor' }).click();
-  const give = page.getByRole('dialog', { name: `Give out — ${code} ${color}` });
-  await give.getByLabel('Contractor').selectOption({ label: 'Meena Stitching Works' });
-  await give.getByRole('button', { name: 'Give all' }).click();
+  const workerSelect = page.getByLabel('Job worker');
+  const meena = await workerSelect
+    .locator('option', { hasText: 'Meena Stitching Works' })
+    .getAttribute('value');
+  await workerSelect.selectOption(meena!);
+
+  // 2. give out: first the cloth photo, then size + qty
+  await page.getByRole('button', { name: 'Give out to Meena Stitching Works' }).click();
+  const which = page.getByRole('dialog', { name: /which cloth/ });
+  await which.getByRole('button', { name: new RegExp(`^${code} · ${color}`) }).click();
+  const give = page.getByRole('dialog', { name: 'Give out to Meena Stitching Works' });
+  await give.getByLabel('Size 1').selectOption({ label: 'PIPE (5dz cut)' });
+  await give.getByRole('textbox', { name: 'Dozens' }).fill('5');
   await give.getByRole('button', { name: 'Give 5dz to Meena Stitching Works' }).click();
   await expect(give).toBeHidden();
 
   // the row and its cells, by their names
-  const row = page.getByRole('row', { name: new RegExp(`^${code} · ${color} PIPE — Meena`) });
-  const cell = (field: string): Locator =>
-    page.getByRole('gridcell', { name: new RegExp(`^${field} PIPE ${code} ${color}:`) });
-  const shows = (field: string, value: string) =>
-    expect(cell(field)).toHaveAccessibleName(`${field} PIPE ${code} ${color}: ${value}`);
-  await expect(row).toBeVisible();
-  await shows('Given', '5dz');
-  await shows('At contractor', '5dz');
+  const cellName = (col: string, value: string) => `${col} PIPE ${code} ${color}: ${value}`;
+  const shows = (col: string, value: string) =>
+    expect(page.getByLabel(cellName(col, value), { exact: true })).toBeVisible();
+  const open = (col: string) =>
+    page.getByRole('button', { name: new RegExp(`^${col} PIPE ${code} ${color}:`) }).click();
+  await shows('Qty', '5dz');
 
-  // laptop: click the cell and type the new total; phone: tap it, number pad, Save
-  const pad = async (keys: string[]) => {
-    const dialog = page.getByRole('dialog');
-    for (const k of keys) {
-      const name = k === 'pc' ? 'Add loose pieces' : k;
-      await dialog
-        .getByRole('group', { name: 'Number pad' })
-        .getByRole('button', { name, exact: true })
-        .click();
-    }
-    return dialog;
-  };
-  const typeTotal = async (field: string, total: string) => {
-    await cell(field).click();
-    await page.keyboard.type(total);
-    await page.keyboard.press('Enter');
-  };
-  /** "Fill in all": laptop — the formula bar button; phone — "All" in the cell's window. */
-  const fillAll = async (field: string) => {
-    await cell(field).click();
-    if (mobile) {
-      const d = page.getByRole('dialog');
-      await d.getByRole('button', { name: /^All — makes it/ }).click();
-      await d.getByRole('button', { name: 'Save', exact: true }).click();
-      await expect(d).toBeHidden();
-    } else {
-      await page.getByRole('button', { name: `All ${field} PIPE ${code} ${color}` }).click();
-    }
-  };
+  // 3. receive 4dz; 6 pieces are defective (stitching) — they go back to Meena
+  await open('Recd');
+  let d = page.getByRole('dialog', { name: `Receive — ${code} ${color} PIPE` });
+  await d
+    .getByRole('group', { name: 'Received now' })
+    .getByRole('textbox', { name: 'Dozens' })
+    .fill('4');
+  await d
+    .getByRole('group', { name: 'Defective (of these)' })
+    .getByRole('textbox', { name: 'Pieces' })
+    .fill('6');
+  await d.getByRole('radio', { name: 'Stitching' }).click();
+  await expect(d.getByText('OK (passed):')).toContainText('3dz 6pc');
+  await d.getByRole('button', { name: 'Save' }).click();
+  await expect(d).toBeHidden();
+  await shows('Recd', '4dz');
+  await shows('Defect', '6pc');
+  const row = page.getByRole('row', { name: `${code} · ${color} PIPE` });
+  await expect(row).toContainText('1dz 6pc at job worker, 3dz 6pc to pack');
 
-  // a careless double-click on a cell only opens it for typing — it never records anything
-  if (!mobile) {
-    await cell('Back').dblclick();
-    await page.keyboard.press('Escape');
-    await shows('At contractor', '5dz');
-  }
+  // 4. the rest and the 6 fixed come back — "All" fills it in
+  await open('Recd');
+  d = page.getByRole('dialog', { name: `Receive — ${code} ${color} PIPE` });
+  await d.getByRole('button', { name: 'All (1dz 6pc)' }).click();
+  await d.getByRole('button', { name: 'Save' }).click();
+  await expect(d).toBeHidden();
+  await shows('Recd', '5dz 6pc');
 
-  // 2. Back: 4dz now
-  if (mobile) {
-    await cell('Back').click();
-    const d = await pad(['4']);
-    await d.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(d).toBeHidden();
-  } else {
-    await typeTotal('Back', '4');
-  }
-  await shows('Back', '4dz');
-  await shows('At contractor', '1dz');
-  await shows('To check', '4dz');
+  // 5. packed: all 5dz
+  await open('Packed');
+  d = page.getByRole('dialog', { name: `Packed — ${code} ${color} PIPE` });
+  await d.getByRole('button', { name: 'All (5dz)' }).click();
+  await d.getByRole('button', { name: 'Save' }).click();
+  await expect(d).toBeHidden();
 
-  // 3. Defects: 6 pieces with bad stitching — they go back to Meena for rework
-  if (mobile) {
-    await cell('Defects').click();
-    const d = await pad(['pc', '6']);
-    await d.getByRole('radio', { name: 'Stitching' }).click();
-    await d.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(d).toBeHidden();
-  } else {
-    await typeTotal('Defects', '0-6');
-    const why = page.getByRole('dialog', { name: 'What was wrong?' });
-    await why.getByRole('radio', { name: 'Stitching' }).click();
-    await why.getByRole('button', { name: 'Save' }).click();
-    await expect(why).toBeHidden();
-  }
-  await shows('Defects', '6pc');
-  await shows('At contractor', '1dz 6pc');
-
-  // 4. Back: everything still owed (1dz + the 6 fixed) in one go
-  await fillAll('Back');
-  await shows('Back', '5dz 6pc');
-  await shows('To check', '5dz');
-
-  // 5. OK: all 5dz waiting passed; 6. Packed: all of it
-  await fillAll('OK');
-  await shows('To pack', '5dz');
-  await fillAll('Packed');
-
-  // 7. done: it leaves "Pending" and shows green under "Done"
+  // 6. done: it leaves "Pending" and is green under "Done"
   await expect(row).toBeHidden();
   await page.getByLabel('Show').selectOption('done');
-  await expect(
-    page.getByRole('row', { name: `${code} · ${color} PIPE — Meena Stitching Works — done` }),
-  ).toBeVisible();
+  await expect(page.getByRole('row', { name: `${code} · ${color} PIPE — done` })).toBeVisible();
 });

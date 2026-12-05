@@ -311,6 +311,17 @@ One line per locked decision; expand only when the reasoning is non-obvious.
   pad). Filters are a Show select (Pending / Done / All); cut goods are a small table.
   The scroller is `relative` so absolutely-positioned bits (sr-only labels) cannot escape
   its clip and make a phone zoom the page out.
+  **Revised again 2026-12-05 (owner's handwritten note):** the register is JOB WORKER
+  BY JOB WORKER — pick the worker in a dropdown, see only their rows (owner's choice).
+  Give out starts by picking the cloth from the purchase photos, then size (dropdown) +
+  qty rows and the allotment date (asked, then kept out of the sheet). Columns: Qty ·
+  Recd · Defect · Packed. Recd and Defect are entered TOGETHER with the receive date
+  (`POST /api/sheet/receive`): the receipt and its checking in one transaction —
+  defects as typed (rework/missing as before), the REST passes automatically (owner's
+  choice: "OK is automatic, Packed stays"); `baseBackPcs` (the total the screen showed)
+  makes a repeat save a no-op. Packed is its own small window (date, qty, packer). Each
+  number opens a small plain window instead of in-cell typing, so every entry carries
+  its own date.
 - **ADR-055** **Made for older, non-technical users** (owner, 2026-12-01: "the users are
   old and don't have a great sense of technology"). Home is a grid of big task buttons in
   the order goods move (Cloth Bought → Cutting → Contractor Work → Checking & Packing →

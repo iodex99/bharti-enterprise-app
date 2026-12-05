@@ -69,6 +69,13 @@ rate-limited API → web-redirect fallback finds the release; ten polls reach Gi
 offline → no banner. `auto-update-idle.test.ts`: wait defaults to 0, old key retired.
 Receipts without a photo are accepted (ADR-052; jobs/full-chain specs no longer upload).
 
+**Register receive (`server/tests/integration/sheet-receive.test.ts`):** received +
+defects in one save with the rest OK, receipt dated as entered, checker rate snapshot,
+a repeated save refused, defect reason required, missing off the pay, defects capped at
+what is unchecked, excess asks why, packing turns the row green, reconciliation green.
+The e2e journey now picks the job worker, gives out from the cloth photo, receives with
+defects, receives the rest with All, packs with All and checks the row under Done.
+
 **Work Register (`server/tests/integration/sheet.test.ts`, `e2e/register.spec.ts`):**
 ready-to-give, one box per job, Given editable only before receipts, repeated totals are
 no-ops, totals never go down, excess asks a reason (422), defects need a reason and go

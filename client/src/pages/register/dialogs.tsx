@@ -1,25 +1,17 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import {
   CHECK_REJECTION_REASONS,
   JOB_DISCREPANCY_REASONS,
-  formatPaise,
+  formatBusinessDate,
   formatPieces,
   label as enumLabel,
-  parseQtyText,
-  qtyToText,
+  todayIST,
 } from '@shared';
 import clsx from 'clsx';
 import { Button, ErrorText, Modal } from '../../components/ui';
-import { MoneyInput } from '../../components/inputs';
-import { type SaveError, toSaveError, useSaveCell } from './save';
-import {
-  FIELD_LABEL,
-  type Field,
-  type SheetBox,
-  type SheetLine,
-  totalOf,
-  waitingFor,
-} from './types';
+import { DzPcInput, MoneyInput } from '../../components/inputs';
+import { type SaveError, toSaveError, useSheetPost } from './save';
+import type { SheetBox, SheetLine } from './types';
 
 export type StaffOption = { id: number; name: string };
 
@@ -33,52 +25,91 @@ const DEFECT_WORDS: Record<string, string> = {
   other: 'Other',
 };
 
-const KEY =
-  'min-h-[52px] border border-[#bfbfbf] bg-white text-2xl text-gray-900 active:bg-[#f2f2f2] disabled:text-gray-300';
+const LABEL = 'mb-1 block text-base font-semibold text-gray-900';
+const CTRL = 'min-h-[44px] w-full border border-[#bfbfbf] bg-white px-2 text-base';
+const PLAIN_BTN =
+  'min-h-[40px] border border-[#bfbfbf] bg-[#f2f2f2] px-3 text-base text-gray-900 hover:bg-gray-200';
 
-/**
- * The phone number pad (ADR-056): digits are dozens; "+ pc" starts the loose pieces —
- * "10-6" in the register's typing, without a dash key, which phone keyboards lack.
- * `fresh`: the first key typed replaces what is shown, like typing over an Excel cell.
- */
-export function Keypad({
-  text,
-  fresh,
-  onText,
-}: {
-  text: string;
-  fresh: boolean;
-  onText: (t: string) => void;
-}) {
-  const base = fresh ? '' : text;
-  const hasPc = base.includes('-');
-  const press = (k: string) => {
-    if (k === 'back') return onText(base.slice(0, -1));
-    if (k === 'pc') return hasPc ? undefined : onText(`${base === '' ? '0' : base}-`);
-    const [dz, pc] = base.split('-');
-    if (hasPc) {
-      const next = `${pc ?? ''}${k}`;
-      if (Number(next) > 11 || next.length > 2) return;
-      return onText(`${dz}-${next}`);
-    }
-    if ((dz ?? '').length >= 6) return;
-    onText(dz === '0' ? k : `${dz}${k}`);
-  };
-  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'pc', '0', 'back'];
+function itemName(box: SheetBox, line: SheetLine): string {
+  return `${box.modelCode} ${box.colorName} ${line.sizeCode}`;
+}
+
+/** A small plain table of facts at the top of a window. */
+function Facts({ rows }: { rows: Array<[string, ReactNode]> }) {
   return (
-    <div className="grid grid-cols-3" role="group" aria-label="Number pad">
-      {keys.map((k) => (
-        <button
-          key={k}
-          type="button"
-          onClick={() => press(k)}
-          disabled={k === 'pc' && hasPc}
-          aria-label={k === 'pc' ? 'Add loose pieces' : k === 'back' ? 'Delete' : k}
-          className={clsx(KEY, (k === 'pc' || k === 'back') && 'bg-[#f2f2f2] text-lg')}
-        >
-          {k === 'pc' ? '+ pc' : k === 'back' ? '⌫' : k}
-        </button>
-      ))}
+    <table className="w-full border-collapse text-base">
+      <tbody>
+        {rows.map(([k, v]) => (
+          <tr key={k}>
+            <th className="w-1/2 border border-[#d4d4d4] bg-[#f2f2f2] px-2 py-1 text-left font-normal">
+              {k}
+            </th>
+            <td className="border border-[#d4d4d4] px-2 py-1 text-right">{v}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function DateField({
+  value,
+  onChange,
+  label,
+}: {
+  value: string;
+  onChange: (d: string) => void;
+  label: string;
+}) {
+  const today = todayIST();
+  return (
+    <label className="block">
+      <span className={LABEL}>{label}</span>
+      <input
+        type="date"
+        value={value}
+        max={today}
+        onChange={(e) => onChange(e.target.value || today)}
+        className={CTRL}
+      />
+    </label>
+  );
+}
+
+function QtyField({
+  label,
+  pieces,
+  onChange,
+  all,
+}: {
+  label: string;
+  pieces: number | null;
+  onChange: (p: number | null) => void;
+  /** "All (X)" fills in this many */
+  all?: number;
+}) {
+  // DzPcInput keeps its own text — remount it when "All" fills the number in
+  const [rev, setRev] = useState(0);
+  return (
+    <div>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <span className="text-base font-semibold text-gray-900">{label}</span>
+        {all != null && all > 0 && (
+          <button
+            type="button"
+            className={PLAIN_BTN}
+            onClick={() => {
+              onChange(all);
+              setRev((r) => r + 1);
+            }}
+          >
+            All ({formatPieces(all)})
+          </button>
+        )}
+      </div>
+      <div role="group" aria-label={label}>
+        <DzPcInput key={rev} pieces={pieces} onChange={onChange} />
+      </div>
     </div>
   );
 }
@@ -106,7 +137,7 @@ function ReasonList({
           aria-checked={value === r}
           onClick={() => onChange(r)}
           className={clsx(
-            'min-h-[48px] border px-2 text-base',
+            'min-h-[44px] border px-2 text-base',
             value === r
               ? 'border-[#217346] bg-[#e2efda] font-semibold text-gray-900'
               : 'border-[#bfbfbf] bg-white text-gray-800',
@@ -120,82 +151,96 @@ function ReasonList({
   );
 }
 
+function StaffField({
+  label,
+  staff,
+  value,
+  onChange,
+}: {
+  label: string;
+  staff: StaffOption[];
+  value: number | null;
+  onChange: (id: number | null) => void;
+}) {
+  return (
+    <label className="block">
+      <span className={LABEL}>{label}</span>
+      <select
+        value={value ?? ''}
+        onChange={(e) => onChange(Number(e.target.value) || null)}
+        className={CTRL}
+      >
+        {staff.length === 0 && <option value="">— add checkers in Names & lists —</option>}
+        {staff.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 /**
- * Editing one cell on a phone, Excel-style: the cell shows its total, you type the NEW
- * total on the number pad (or press "All" to add everything waiting), and — only where
- * needed — what was wrong and who did it.
+ * Receive (owner's note: "Recd QTY | Defect QTY — receive date"): what came back now,
+ * how many of those are defective and why, and who checked — saved together. The rest
+ * counts as OK by itself.
  */
-export function EntrySheet({
+export function ReceiveWindow({
   box,
   line,
-  field,
-  date,
   staff,
   defaultStaffId,
-  unstitched = false,
   onStaffUsed,
   onClose,
 }: {
   box: SheetBox;
   line: SheetLine;
-  field: Field;
-  date: string;
   staff: StaffOption[];
   defaultStaffId: number | null;
-  unstitched?: boolean;
   onStaffUsed: (id: number) => void;
   onClose: () => void;
 }) {
-  const save = useSaveCell();
-  const current =
-    field === 'rate'
-      ? 0
-      : unstitched
-        ? line.unstitchedPcs
-        : totalOf(line, field as Exclude<Field, 'rate'>);
-  const waiting = unstitched ? line.withContractorPcs : waitingFor(line, field);
-  const [text, setText] = useState(current ? qtyToText(current) : '');
-  const [fresh, setFresh] = useState(true);
-  const [rate, setRate] = useState<number | null>(line.ratePaisePerDozen);
+  const post = useSheetPost();
+  const isJob = line.jobCardLineId != null;
+  const [date, setDate] = useState(todayIST());
+  const [received, setReceived] = useState<number | null>(null);
+  const [defect, setDefect] = useState<number | null>(null);
   const [reason, setReason] = useState<string | null>(null);
   const [staffId, setStaffId] = useState<number | null>(defaultStaffId ?? staff[0]?.id ?? null);
-  const [error, setError] = useState<SaveError | null>(null);
   const [excessReason, setExcessReason] = useState<string | null>(null);
-
-  const total = text === '' ? 0 : parseQtyText(text);
-  const added = total == null ? 0 : total - current;
-  const needsStaff = field === 'ok' || field === 'defect' || field === 'packed';
-  const label = unstitched ? 'Returned unstitched' : FIELD_LABEL[field];
-  const capped = field === 'ok' || field === 'defect' || field === 'packed';
-  const tooMuch = capped && added > waiting;
+  const [error, setError] = useState<SaveError | null>(null);
+  const recd = received ?? 0;
+  const def = defect ?? 0;
+  const unchecked = line.toCheckPcs;
 
   const submit = () => {
     setError(null);
-    if (field !== 'rate') {
-      if (total == null) return setError({ message: 'Type a number.' });
-      if (total < current) {
-        return setError({
-          message: `It is already ${formatPieces(current)} — it can only go up. To correct a mistake, ask the Admin.`,
-        });
-      }
-      if (total === current) return onClose();
+    if (recd === 0 && def === 0 && unchecked === 0) {
+      return setError({ message: 'Type how many came back.' });
     }
-    if (field === 'defect' && !reason) return setError({ message: 'Pick what was wrong.' });
-    if (needsStaff && !staffId) return setError({ message: 'Pick who did it.' });
-    save.mutate(
+    if (def > recd + unchecked) {
+      return setError({ message: 'Defective can’t be more than what came back.' });
+    }
+    if (def > 0 && !reason) return setError({ message: 'Pick what was wrong.' });
+    if (!staffId) return setError({ message: 'Pick who checked.' });
+    post.mutate(
       {
-        line,
-        field,
-        value: field === 'rate' ? (rate ?? 0) : (total ?? 0),
-        date,
-        staffId,
-        reason,
-        excessReason,
-        unstitched,
+        path: 'receive',
+        body: {
+          date,
+          source: line.source,
+          baseBackPcs: line.backPcs,
+          receivedPcs: recd,
+          defectPcs: def,
+          reason: def > 0 ? reason : null,
+          staffId,
+          excessReason,
+        },
       },
       {
         onSuccess: () => {
-          if (needsStaff && staffId) onStaffUsed(staffId);
+          onStaffUsed(staffId);
           onClose();
         },
         onError: (err) => setError(toSaveError(err)),
@@ -204,93 +249,47 @@ export function EntrySheet({
   };
 
   return (
-    <Modal
-      title={`${label} — ${box.modelCode} ${box.colorName} ${line.sizeCode}`}
-      open
-      onClose={onClose}
-    >
+    <Modal title={`Receive — ${itemName(box, line)}`} open onClose={onClose}>
       <form
+        className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
           submit();
         }}
-        className="space-y-3"
       >
         <p className="text-base text-gray-700">{box.contractorName ?? 'Opening stock'}</p>
-
-        {field === 'rate' ? (
-          <div>
-            <p className="mb-1 text-base font-semibold text-gray-900">Rate per dozen (₹)</p>
-            <MoneyInput paise={rate} onChange={setRate} placeholder="e.g. 40" />
-          </div>
-        ) : (
-          <>
-            <table className="w-full border-collapse text-base">
-              <tbody>
-                <tr>
-                  <th className="w-1/2 border border-[#d4d4d4] bg-[#f2f2f2] px-2 py-1 text-left font-normal">
-                    {label} now
-                  </th>
-                  <td className="border border-[#d4d4d4] px-2 py-1 text-right">
-                    {current ? formatPieces(current) : '0'}
-                  </td>
-                </tr>
-                {waiting > 0 && field !== 'given' && (
-                  <tr>
-                    <th className="border border-[#d4d4d4] bg-[#f2f2f2] px-2 py-1 text-left font-normal">
-                      Waiting
-                    </th>
-                    <td className="border border-[#d4d4d4] px-2 py-1 text-right">
-                      {formatPieces(waiting)}
-                    </td>
-                  </tr>
-                )}
-                <tr>
-                  <th className="border border-[#d4d4d4] bg-[#f2f2f2] px-2 py-1 text-left font-semibold">
-                    New total
-                  </th>
-                  <td
-                    aria-live="polite"
-                    aria-label="New total"
-                    className={clsx(
-                      'border-2 px-2 py-1 text-right text-xl font-semibold',
-                      tooMuch || total == null ? 'border-red-500 text-red-700' : 'border-[#217346]',
-                    )}
-                  >
-                    {total == null ? text : total ? formatPieces(total) : '0'}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-            {waiting > 0 && field !== 'given' && field !== 'defect' && (
-              <button
-                type="button"
-                onClick={() => {
-                  setText(qtyToText(current + waiting));
-                  setFresh(false);
-                }}
-                className="min-h-[48px] w-full border border-[#bfbfbf] bg-[#f2f2f2] text-base font-semibold text-gray-900"
-              >
-                All — makes it {formatPieces(current + waiting)}
-              </button>
-            )}
-            <Keypad
-              text={text}
-              fresh={fresh}
-              onText={(t) => {
-                setText(t);
-                setFresh(false);
-              }}
-            />
-            {tooMuch && (
-              <p className="text-base text-red-700">Only {formatPieces(waiting)} is waiting.</p>
-            )}
-          </>
+        <Facts
+          rows={[
+            ...(isJob
+              ? ([['Given', formatPieces(line.givenPcs ?? 0)]] as Array<[string, ReactNode]>)
+              : []),
+            ['Received so far', formatPieces(line.backPcs)],
+            ['Defects so far', formatPieces(line.defectPcs)],
+            ...(isJob
+              ? ([['Still at job worker', formatPieces(line.withContractorPcs)]] as Array<
+                  [string, ReactNode]
+                >)
+              : []),
+          ]}
+        />
+        <DateField label="Receive date" value={date} onChange={setDate} />
+        {isJob && (
+          <QtyField
+            label="Received now"
+            pieces={received}
+            onChange={setReceived}
+            all={line.withContractorPcs}
+          />
         )}
-
-        {field === 'defect' && (
+        {unchecked > 0 && (
+          <p className="border border-[#d4d4d4] bg-[#fff2cc] px-2 py-1 text-base text-gray-900">
+            {formatPieces(unchecked)} received earlier is not checked yet — it is checked now too.
+          </p>
+        )}
+        <QtyField label="Defective (of these)" pieces={defect} onChange={setDefect} />
+        {def > 0 && (
           <div>
-            <p className="mb-1 text-base font-semibold text-gray-900">What was wrong?</p>
+            <span className={LABEL}>What was wrong?</span>
             <ReasonList
               label="What was wrong"
               reasons={CHECK_REJECTION_REASONS}
@@ -298,29 +297,20 @@ export function EntrySheet({
               value={reason}
               onChange={setReason}
             />
+            {isJob && (
+              <p className="mt-1 text-sm text-gray-600">
+                Defective pieces go back to {box.contractorName} to fix; missing ones are cut from
+                their pay.
+              </p>
+            )}
           </div>
         )}
-
-        {needsStaff && (
-          <label className="block">
-            <span className="mb-1 block text-base font-semibold text-gray-900">
-              {field === 'packed' ? 'Packed by' : 'Checked by'}
-            </span>
-            <select
-              value={staffId ?? ''}
-              onChange={(e) => setStaffId(Number(e.target.value) || null)}
-              className="min-h-[48px] w-full border border-[#bfbfbf] bg-white px-2 text-base"
-            >
-              {staff.length === 0 && <option value="">— add checkers in Names & lists —</option>}
-              {staff.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </label>
+        {recd + unchecked - def > 0 && (
+          <p className="text-base text-gray-800">
+            OK (passed): <b>{formatPieces(recd + unchecked - def)}</b>
+          </p>
         )}
-
+        <StaffField label="Checked by" staff={staff} value={staffId} onChange={setStaffId} />
         {error?.needReason && (
           <div className="border border-[#d4d4d4] p-2">
             <p className="mb-1 text-base font-semibold text-gray-900">{error.message}</p>
@@ -333,53 +323,212 @@ export function EntrySheet({
           </div>
         )}
         {error && !error.needReason && <ErrorText>{error.message}</ErrorText>}
-
-        <Button type="submit" className="w-full" disabled={save.isPending || tooMuch}>
-          {save.isPending
-            ? 'Saving…'
-            : field === 'rate'
-              ? `Save${rate != null ? ` — ${formatPaise(rate)}/dz` : ''}`
-              : 'Save'}
+        <Button type="submit" className="w-full" disabled={post.isPending}>
+          {post.isPending ? 'Saving…' : 'Save'}
         </Button>
       </form>
     </Modal>
   );
 }
 
-/** Laptop: the reason asked after typing a Defects total, or when more came back than owed. */
-export function ReasonDialog({
-  kind,
-  title,
-  message,
-  onPick,
+/** Packed: how many were packed now, on which date, by whom. */
+export function PackWindow({
+  box,
+  line,
+  staff,
+  defaultStaffId,
+  onStaffUsed,
   onClose,
 }: {
-  kind: 'defect' | 'excess';
-  title: string;
-  message: string;
-  onPick: (reason: string) => void;
+  box: SheetBox;
+  line: SheetLine;
+  staff: StaffOption[];
+  defaultStaffId: number | null;
+  onStaffUsed: (id: number) => void;
   onClose: () => void;
 }) {
-  const [reason, setReason] = useState<string | null>(null);
+  const post = useSheetPost();
+  const [date, setDate] = useState(todayIST());
+  const [now, setNow] = useState<number | null>(null);
+  const [staffId, setStaffId] = useState<number | null>(defaultStaffId ?? staff[0]?.id ?? null);
+  const [error, setError] = useState<SaveError | null>(null);
+  const qty = now ?? 0;
+
+  const submit = () => {
+    setError(null);
+    if (qty <= 0) return setError({ message: 'Type how many were packed.' });
+    if (qty > line.toPackPcs) {
+      return setError({ message: `Only ${formatPieces(line.toPackPcs)} is waiting to be packed.` });
+    }
+    if (!staffId) return setError({ message: 'Pick who packed.' });
+    post.mutate(
+      {
+        path: 'pack',
+        body: { date, source: line.source, staffId, targetPcs: line.packedPcs + qty },
+      },
+      {
+        onSuccess: () => {
+          onStaffUsed(staffId);
+          onClose();
+        },
+        onError: (err) => setError(toSaveError(err)),
+      },
+    );
+  };
+
   return (
-    <Modal title={title} open onClose={onClose}>
+    <Modal title={`Packed — ${itemName(box, line)}`} open onClose={onClose}>
       <form
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (reason) onPick(reason);
+          submit();
         }}
       >
-        <p className="text-base text-gray-800">{message}</p>
-        <ReasonList
-          label={kind === 'defect' ? 'What was wrong' : 'Why did more come back'}
-          reasons={kind === 'defect' ? CHECK_REJECTION_REASONS : JOB_DISCREPANCY_REASONS}
-          words={kind === 'defect' ? DEFECT_WORDS : undefined}
-          value={reason}
-          onChange={setReason}
+        <p className="text-base text-gray-700">{box.contractorName ?? 'Opening stock'}</p>
+        <Facts
+          rows={[
+            ['Packed so far', formatPieces(line.packedPcs)],
+            ['Waiting to pack', formatPieces(line.toPackPcs)],
+          ]}
         />
-        <Button type="submit" className="w-full" disabled={!reason}>
-          Save
+        <DateField label="Packing date" value={date} onChange={setDate} />
+        <QtyField label="Packed now" pieces={now} onChange={setNow} all={line.toPackPcs} />
+        <StaffField label="Packed by" staff={staff} value={staffId} onChange={setStaffId} />
+        {error && <ErrorText>{error.message}</ErrorText>}
+        <Button type="submit" className="w-full" disabled={post.isPending}>
+          {post.isPending ? 'Saving…' : 'Save'}
+        </Button>
+      </form>
+    </Modal>
+  );
+}
+
+/**
+ * Qty (given) of a line: the allotment date (kept out of the sheet, as the owner asked),
+ * the quantity — changeable until anything comes back — and the rate per dozen.
+ */
+export function GivenWindow({
+  box,
+  line,
+  onClose,
+}: {
+  box: SheetBox;
+  line: SheetLine;
+  onClose: () => void;
+}) {
+  const post = useSheetPost();
+  const [qty, setQty] = useState<number | null>(line.givenPcs);
+  const [rate, setRate] = useState<number | null>(line.ratePaisePerDozen);
+  const [error, setError] = useState<SaveError | null>(null);
+
+  const submit = () => {
+    setError(null);
+    const body: Record<string, unknown> = { jobCardLineId: line.jobCardLineId };
+    if (!box.started && qty != null && qty !== line.givenPcs) {
+      if (qty <= 0) return setError({ message: 'Qty must be more than 0.' });
+      body.givenPcs = qty;
+    }
+    if (rate != null && rate !== line.ratePaisePerDozen) body.ratePaisePerDozen = rate;
+    if (Object.keys(body).length === 1) return onClose();
+    post.mutate(
+      { path: 'line', body },
+      { onSuccess: onClose, onError: (err) => setError(toSaveError(err)) },
+    );
+  };
+
+  return (
+    <Modal title={`Given — ${itemName(box, line)}`} open onClose={onClose}>
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <Facts
+          rows={[
+            ['Job worker', box.contractorName ?? 'Opening stock'],
+            ['Allotment date', formatBusinessDate(box.date)],
+            ['Job no.', box.docNo],
+          ]}
+        />
+        {box.started ? (
+          <p className="text-base text-gray-800">
+            Qty given: <b>{formatPieces(line.givenPcs ?? 0)}</b> — fixed, because goods have already
+            come back.
+          </p>
+        ) : (
+          <QtyField label="Qty given" pieces={qty} onChange={setQty} />
+        )}
+        <div>
+          <span className={LABEL}>Rate per dozen (₹)</span>
+          <MoneyInput paise={rate} onChange={setRate} placeholder="e.g. 40" />
+        </div>
+        {error && <ErrorText>{error.message}</ErrorText>}
+        <Button type="submit" className="w-full" disabled={post.isPending}>
+          {post.isPending ? 'Saving…' : 'Save'}
+        </Button>
+      </form>
+    </Modal>
+  );
+}
+
+/** Cloth that came back without stitching (rare; from the row's ⋯). */
+export function UnstitchedWindow({ box, onClose }: { box: SheetBox; onClose: () => void }) {
+  const post = useSheetPost();
+  const lines = box.lines.filter((l) => l.withContractorPcs > 0);
+  const [source, setSource] = useState(lines[0]?.source ?? '');
+  const [date, setDate] = useState(todayIST());
+  const [qty, setQty] = useState<number | null>(null);
+  const [error, setError] = useState<SaveError | null>(null);
+  const line = lines.find((l) => l.source === source);
+
+  const submit = () => {
+    setError(null);
+    if (!line || !qty) return setError({ message: 'Type how many came back unstitched.' });
+    post.mutate(
+      {
+        path: 'back',
+        body: {
+          date,
+          jobCardLineId: line.jobCardLineId,
+          targetPcs: line.unstitchedPcs + qty,
+          returnType: 'unstitched_return',
+        },
+      },
+      { onSuccess: onClose, onError: (err) => setError(toSaveError(err)) },
+    );
+  };
+
+  return (
+    <Modal
+      title={`Came back unstitched — ${box.modelCode} ${box.colorName}`}
+      open
+      onClose={onClose}
+    >
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <label className="block">
+          <span className={LABEL}>Size</span>
+          <select value={source} onChange={(e) => setSource(e.target.value)} className={CTRL}>
+            {lines.map((l) => (
+              <option key={l.source} value={l.source}>
+                {l.sizeCode} — {formatPieces(l.withContractorPcs)} at job worker
+              </option>
+            ))}
+          </select>
+        </label>
+        <DateField label="Date" value={date} onChange={setDate} />
+        <QtyField label="Came back unstitched" pieces={qty} onChange={setQty} />
+        {error && <ErrorText>{error.message}</ErrorText>}
+        <Button type="submit" className="w-full" disabled={post.isPending}>
+          {post.isPending ? 'Saving…' : 'Save'}
         </Button>
       </form>
     </Modal>

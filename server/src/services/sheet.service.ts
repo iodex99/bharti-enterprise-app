@@ -4,6 +4,7 @@ import {
   type SheetCheckInput,
   type SheetLineInput,
   type SheetPackInput,
+  type SheetReceiveInput,
 } from '@shared';
 import type { Db } from '../db/connection';
 import type { Office } from './offices.service';
@@ -746,6 +747,78 @@ const lowerError = (what: string, now: number) =>
     { currentPcs: now },
   );
 
+/** WIP the contractor still holds on a job line (what can still come back). */
+function owedOn(db: Db, lineId: number): number {
+  return bal(
+    db,
+    `SELECT COALESCE(SUM(qty),0) AS b FROM stock_ledger
+     WHERE stage = 'WIP' AND lot_type = 'job_line' AND lot_id = ?`,
+    lineId,
+  );
+}
+
+/**
+ * Record `qty` more pieces back on a job line (one receipt). More than owed needs a
+ * reason (422 asks for it); a closed job takes nothing; unstitched is capped at owed.
+ */
+function addReceipt(
+  db: Db,
+  office: Office,
+  line: ReturnType<typeof jobLine>,
+  qty: number,
+  date: string,
+  returnType: 'stitched' | 'unstitched_return',
+  excessReason: string | null | undefined,
+  userId: number,
+  ip: string | null,
+): void {
+  const owed = owedOn(db, line.id);
+  const stitched = returnType === 'stitched';
+  if (line.status === 'closed_with_discrepancy') {
+    throw new SheetStop(
+      409,
+      'This job was closed (the rest was written off) — nothing more can come back on it.',
+    );
+  }
+  if (!stitched && qty > owed) {
+    throw new SheetStop(
+      409,
+      `Only ${formatPieces(owed)} is still with the contractor — that is the most that can come back unstitched.`,
+    );
+  }
+  if (stitched && qty > owed && !excessReason) {
+    // more than was owed: allowed, but someone must say why (the server records it)
+    throw new SheetStop(
+      422,
+      `That is ${formatPieces(qty - owed)} more than the contractor still had. Why?`,
+      { needReason: true, extraPcs: qty - owed },
+    );
+  }
+  must(
+    createReceipt(
+      db,
+      office,
+      line.cardId,
+      {
+        receiptDate: date,
+        imagePath: null,
+        notes: '',
+        lines: [
+          {
+            jobCardLineId: line.id,
+            qtyPcs: qty,
+            returnType,
+            discrepancyReason: stitched && qty > owed ? (excessReason as never) : null,
+            discrepancyNote: '',
+          },
+        ],
+      },
+      userId,
+      ip,
+    ),
+  );
+}
+
 /** Back cell: pieces returned by the contractor (stitched, or cloth returned unstitched). */
 export function setBack(
   db: Db,
@@ -762,57 +835,145 @@ export function setBack(
     const delta = input.targetPcs - current;
     if (delta < 0) throw lowerError(stitched ? 'Back' : 'Returned unstitched', current);
     if (delta === 0) return false;
-    const owed = bal(
+    addReceipt(
       db,
-      `SELECT COALESCE(SUM(qty),0) AS b FROM stock_ledger
-       WHERE stage = 'WIP' AND lot_type = 'job_line' AND lot_id = ?`,
-      line.id,
+      office,
+      line,
+      delta,
+      input.date,
+      input.returnType,
+      input.discrepancyReason,
+      userId,
+      ip,
     );
-    if (line.status === 'closed_with_discrepancy') {
-      throw new SheetStop(
-        409,
-        'This job was closed (the rest was written off) — nothing more can come back on it.',
-      );
-    }
-    if (!stitched && delta > owed) {
-      throw new SheetStop(
-        409,
-        `Only ${formatPieces(owed)} is still with the contractor — that is the most that can come back unstitched.`,
-      );
-    }
-    if (stitched && delta > owed && !input.discrepancyReason) {
-      // more than was owed: allowed, but someone must say why (the server records it)
-      throw new SheetStop(
-        422,
-        `That is ${formatPieces(delta - owed)} more than the contractor still had. Why?`,
-        { needReason: true, extraPcs: delta - owed },
-      );
-    }
+    return true;
+  });
+}
+
+type CheckPositions = {
+  issues: Array<{ id: number; staffId: number; remaining: number }>;
+  pool: Array<{ lotType: 'receipt_line' | 'opening'; lotId: number; available: number }>;
+  waiting: number;
+};
+
+/**
+ * Where a line's unchecked pieces are: with a checker already (an open check issue), or
+ * still in the "received, not given to a checker" pool.
+ */
+function checkPositions(
+  db: Db,
+  office: Office,
+  lots: Array<{ lotType: 'receipt_line' | 'opening'; lotId: number }>,
+): CheckPositions {
+  const issues = checkIssuesOf(db, lots)
+    .filter((i) => i.status === 'open')
+    .map((i) => ({
+      id: i.id,
+      staffId: i.staffId,
+      remaining: bal(
+        db,
+        `SELECT COALESCE(SUM(qty),0) AS b FROM stock_ledger
+         WHERE stage = 'CHECKING' AND lot_type = 'check_issue' AND lot_id = ?`,
+        i.id,
+      ),
+    }))
+    .filter((i) => i.remaining > 0);
+  const pool = lots
+    .map((lot) => ({
+      ...lot,
+      available: bal(
+        db,
+        `SELECT COALESCE(SUM(qty),0) AS b FROM stock_ledger
+         WHERE stage = 'CHECKING' AND office_id = ? AND staff_id IS NULL AND lot_type = ? AND lot_id = ?`,
+        office.id,
+        lot.lotType,
+        lot.lotId,
+      ),
+    }))
+    .filter((lot) => lot.available > 0);
+  const waiting =
+    issues.reduce((s, i) => s + i.remaining, 0) + pool.reduce((s, p) => s + p.available, 0);
+  return { issues, pool, waiting };
+}
+
+/**
+ * Record `qty` checked pieces (passed, or defective with a reason) on a line: 1) goods
+ * this checker already holds, 2) the pool (a new hand-over to this checker, paid at their
+ * usual rate), 3) goods someone else was given — they did the checking.
+ */
+function placeCheck(
+  db: Db,
+  office: Office,
+  lots: Array<{ lotType: 'receipt_line' | 'opening'; lotId: number }>,
+  opts: {
+    kind: 'ok' | 'defect';
+    qty: number;
+    reason: string | null | undefined;
+    staffId: number;
+    date: string;
+  },
+  userId: number,
+  ip: string | null,
+): void {
+  const { issues, pool, waiting } = checkPositions(db, office, lots);
+  if (opts.qty > waiting) {
+    throw new SheetStop(
+      409,
+      waiting === 0
+        ? 'Nothing is waiting to be checked here — enter what came back first.'
+        : `Only ${formatPieces(waiting)} is waiting to be checked.`,
+      { waitingPcs: waiting },
+    );
+  }
+  const isOk = opts.kind === 'ok';
+  let left = opts.qty;
+  const record = (checkIssueId: number, qty: number) => {
     must(
-      createReceipt(
+      recordCheckResult(
         db,
         office,
-        line.cardId,
+        checkIssueId,
         {
-          receiptDate: input.date,
-          imagePath: null,
+          resultDate: opts.date,
+          qtyPassed: isOk ? qty : 0,
+          rejections: isOk ? [] : [{ reason: opts.reason as never, qtyPcs: qty }],
           notes: '',
-          lines: [
-            {
-              jobCardLineId: line.id,
-              qtyPcs: delta,
-              returnType: input.returnType,
-              discrepancyReason: stitched && delta > owed ? input.discrepancyReason : null,
-              discrepancyNote: '',
-            },
-          ],
         },
         userId,
         ip,
       ),
     );
-    return true;
-  });
+    left -= qty;
+  };
+  for (const i of issues.filter((x) => x.staffId === opts.staffId)) {
+    if (left > 0) record(i.id, Math.min(i.remaining, left));
+  }
+  for (const lot of pool) {
+    if (left <= 0) break;
+    const qty = Math.min(lot.available, left);
+    const issue = must(
+      createCheckIssue(
+        db,
+        office,
+        {
+          issueDate: opts.date,
+          staffId: opts.staffId,
+          lotType: lot.lotType,
+          lotId: lot.lotId,
+          qtyPcs: qty,
+          ratePaisePerDozen: null,
+          notes: '',
+        },
+        userId,
+        ip,
+      ),
+    );
+    record(issue.id, qty);
+  }
+  for (const i of issues.filter((x) => x.staffId !== opts.staffId)) {
+    if (left > 0) record(i.id, Math.min(i.remaining, left));
+  }
+  if (left !== 0) throw new SheetStop(409, 'Could not place every piece — nothing was saved.');
 }
 
 /** OK / Defects cell: the checker's result for this line's goods. */
@@ -840,97 +1001,100 @@ export function setChecked(
         'This opening stock was already checked — it is waiting to be packed.',
       );
     }
+    placeCheck(
+      db,
+      office,
+      lots,
+      {
+        kind: input.kind,
+        qty: delta,
+        reason: input.reason,
+        staffId: input.staffId,
+        date: input.date,
+      },
+      userId,
+      ip,
+    );
+    return true;
+  });
+}
 
-    // where the unchecked pieces are: with a checker already (an open check issue),
-    // or still in the "received, not given to a checker" pool
-    const issues = checkIssuesOf(db, lots)
-      .filter((i) => i.status === 'open')
-      .map((i) => ({
-        ...i,
-        remaining: bal(
-          db,
-          `SELECT COALESCE(SUM(qty),0) AS b FROM stock_ledger
-           WHERE stage = 'CHECKING' AND lot_type = 'check_issue' AND lot_id = ?`,
-          i.id,
-        ),
-      }))
-      .filter((i) => i.remaining > 0);
-    const pool = lots
-      .map((lot) => ({
-        ...lot,
-        available: bal(
-          db,
-          `SELECT COALESCE(SUM(qty),0) AS b FROM stock_ledger
-           WHERE stage = 'CHECKING' AND office_id = ? AND staff_id IS NULL AND lot_type = ? AND lot_id = ?`,
-          office.id,
-          lot.lotType,
-          lot.lotId,
-        ),
-      }))
-      .filter((lot) => lot.available > 0);
-    const waiting =
-      issues.reduce((s, i) => s + i.remaining, 0) + pool.reduce((s, p) => s + p.available, 0);
-    if (delta > waiting) {
+/**
+ * Receive (ADR-056, revised 2026-12-05 — "Recd QTY | Defect QTY, receive date"): goods
+ * back from the job worker and their checking, in ONE save. `receivedPcs` more come back
+ * (a receipt dated `date`); then everything received and not yet checked is checked at
+ * once — `defectPcs` defective (with the reason: back to the job worker / missing), the
+ * REST passes (OK is automatic). `baseBackPcs` is the Received total the screen showed:
+ * if it has changed (a double tap, or someone else just saved), nothing is saved.
+ */
+export function receive(
+  db: Db,
+  office: Office,
+  input: SheetReceiveInput,
+  userId: number,
+  ip: string | null,
+): SheetResult {
+  const staffError = staffUsable(db, input.staffId, 'Checker');
+  if (staffError) return { ok: false, code: 400, error: staffError };
+  return run(db, () => {
+    const src = parseSource(input.source);
+    let changed = false;
+    if (input.receivedPcs > 0) {
+      if (src.kind !== 'job') {
+        throw new SheetStop(
+          409,
+          'Opening stock was never given out — nothing can be received on it.',
+        );
+      }
+      const line = jobLine(db, office, src.id);
+      const before = lineTotalsNow(db, office, src).backPcs;
+      if (before !== input.baseBackPcs) {
+        throw new SheetStop(
+          409,
+          `Already saved — received is now ${formatPieces(before)}. Look at the row again before adding more.`,
+          { currentPcs: before },
+        );
+      }
+      addReceipt(
+        db,
+        office,
+        line,
+        input.receivedPcs,
+        input.date,
+        'stitched',
+        input.excessReason,
+        userId,
+        ip,
+      );
+      changed = true;
+    }
+    const lots = checkingLots(db, office, src);
+    const { waiting } = checkPositions(db, office, lots);
+    if (input.defectPcs > waiting) {
       throw new SheetStop(
         409,
         waiting === 0
-          ? 'Nothing is waiting to be checked here — enter Back first.'
-          : `Only ${formatPieces(waiting)} is waiting to be checked.`,
+          ? 'Nothing is waiting to be checked here.'
+          : `Defects can't be more than the ${formatPieces(waiting)} received and not yet checked.`,
         { waitingPcs: waiting },
       );
     }
-
-    let left = delta;
-    const record = (checkIssueId: number, qty: number) => {
-      must(
-        recordCheckResult(
-          db,
-          office,
-          checkIssueId,
-          {
-            resultDate: input.date,
-            qtyPassed: isOk ? qty : 0,
-            rejections: isOk ? [] : [{ reason: input.reason!, qtyPcs: qty }],
-            notes: '',
-          },
-          userId,
-          ip,
-        ),
+    const check = { staffId: input.staffId, date: input.date };
+    if (input.defectPcs > 0) {
+      placeCheck(
+        db,
+        office,
+        lots,
+        { ...check, kind: 'defect', qty: input.defectPcs, reason: input.reason },
+        userId,
+        ip,
       );
-      left -= qty;
-    };
-    // 1) goods this checker already holds, 2) the pool (a new hand-over to this checker,
-    // paid at their usual rate), 3) goods someone else was given — they did the checking
-    for (const i of issues.filter((x) => x.staffId === input.staffId)) {
-      if (left > 0) record(i.id, Math.min(i.remaining, left));
     }
-    for (const lot of pool) {
-      if (left <= 0) break;
-      const qty = Math.min(lot.available, left);
-      const issue = must(
-        createCheckIssue(
-          db,
-          office,
-          {
-            issueDate: input.date,
-            staffId: input.staffId,
-            lotType: lot.lotType,
-            lotId: lot.lotId,
-            qtyPcs: qty,
-            ratePaisePerDozen: null,
-            notes: '',
-          },
-          userId,
-          ip,
-        ),
-      );
-      record(issue.id, qty);
+    const okPcs = waiting - input.defectPcs;
+    if (okPcs > 0) {
+      placeCheck(db, office, lots, { ...check, kind: 'ok', qty: okPcs, reason: null }, userId, ip);
     }
-    for (const i of issues.filter((x) => x.staffId !== input.staffId)) {
-      if (left > 0) record(i.id, Math.min(i.remaining, left));
-    }
-    if (left !== 0) throw new SheetStop(409, 'Could not place every piece — nothing was saved.');
-    return true;
+    return changed || waiting > 0;
   });
 }
 
